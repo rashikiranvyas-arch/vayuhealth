@@ -209,6 +209,10 @@ def build_router(require_user, db) -> APIRouter:
     @router.put("/facility")
     async def put_facility(body: FacilityIn, ctx: dict = Depends(require_user)):
         org, _ = await org_ctx(ctx, "healthcare", active=False)
+        plan = billing.plan_for_org(org)
+        if body.facility_type not in plan["org_types"]:  # facility type must match the plan that is paid for
+            allowed = ", ".join(t.replace("_", " ") for t in plan["org_types"])
+            raise HTTPException(422, f"Your {plan['name']} plan covers: {allowed}. For a clinic or hospital, choose the Clinic / Hospital account type.")
         cur = await db.facilities.find_one({"org_id": org["id"]}, {"_id": 0})
         data = body.model_dump()
         key_fields = ("name", "facility_type", "registration_number", "registration_authority", "lat", "lng", "address")
@@ -455,7 +459,7 @@ def build_router(require_user, db) -> APIRouter:
         for f in facs:
             org = await db.organizations.find_one({"id": f["org_id"]}, {"_id": 0})
             owner = await db.users.find_one({"id": org["owner_id"]}, {"_id": 0, "email": 1, "full_name": 1}) if org else None
-            f["org"] = {"name": org["name"], "org_type": org["org_type"]} if org else None
+            f["org"] = {"name": org["name"], "org_type": org["org_type"], "plan": billing.plan_for_org(org)["name"]} if org else None
             f["owner"] = owner
         return {"facilities": facs}
 

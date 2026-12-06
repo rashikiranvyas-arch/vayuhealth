@@ -32,7 +32,7 @@ const Facilities = () => {
                   <p className="font-semibold text-emerald-950">{f.name} <span className="text-xs font-normal capitalize text-slate-500">· {f.facility_type.replace("_", " ")}</span></p>
                   <p className="text-xs text-slate-500">{f.address} · {f.lat.toFixed(4)}, {f.lng.toFixed(4)} · {f.phone}</p>
                   <p className="mt-1 text-sm text-slate-700">Registration: <b>{f.registration_number}</b> — {f.registration_authority}</p>
-                  <p className="text-xs text-slate-500">Organisation: {f.org?.name} · owner {f.owner?.full_name} ({f.owner?.email}) · submitted {fmtDate(f.verification.submitted_at)}</p>
+                  <p className="text-xs text-slate-500">Organisation: {f.org?.name} ({f.org?.org_type?.replace("_", " ")} · {f.org?.plan} plan) · owner {f.owner?.full_name} ({f.owner?.email}) · submitted {fmtDate(f.verification.submitted_at)}</p>
                   {f.specialties?.length > 0 && <p className="text-xs text-slate-500">Specialties: {f.specialties.join(", ")}</p>}
                 </div>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700" data-testid="admin-fac-status">{f.verification.status}</span>

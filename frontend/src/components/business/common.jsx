@@ -91,6 +91,12 @@ export const LocationPicker = ({ value, onChange, testId = "location-picker" }) 
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [manual, setManual] = useState({ lat: "", lng: "" });
+  const applyManual = () => {
+    const lat = parseFloat(manual.lat); const lng = parseFloat(manual.lng);
+    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) || Number.isNaN(lat) || Number.isNaN(lng)) { setMsg("Enter a valid latitude (−90 to 90) and longitude (−180 to 180)."); return; }
+    setMsg(""); onChange({ lat, lng, label: "Entered coordinates" });
+  };
   useEffect(() => {
     if (q.trim().length < 3) { setResults([]); return undefined; }
     let alive = true;
@@ -98,7 +104,7 @@ export const LocationPicker = ({ value, onChange, testId = "location-picker" }) 
       setBusy(true); setMsg("");
       api.get(`/geo/search?q=${encodeURIComponent(q.trim())}`)
         .then((r) => { if (alive) { setResults(r.results); if (!r.results.length) setMsg("No matching place found."); } })
-        .catch((e) => alive && setMsg(e.message))
+        .catch((e) => alive && setMsg(e.status >= 500 || !e.status ? "Address search is temporarily unavailable. Use your current location or enter coordinates below." : e.message))
         .finally(() => alive && setBusy(false));
     }, 600);
     return () => { alive = false; clearTimeout(t); };
@@ -132,6 +138,15 @@ export const LocationPicker = ({ value, onChange, testId = "location-picker" }) 
           ))}
         </ul>
       )}
+      <details className="text-xs text-slate-600" data-testid={`${testId}-manual`}>
+        <summary className="cursor-pointer font-medium text-emerald-900">Enter coordinates instead</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Input data-testid={`${testId}-lat`} value={manual.lat} onChange={(e) => setManual((p) => ({ ...p, lat: e.target.value }))} placeholder="Latitude e.g. 28.6139" className="h-9 w-40 rounded-lg" />
+          <Input data-testid={`${testId}-lng`} value={manual.lng} onChange={(e) => setManual((p) => ({ ...p, lng: e.target.value }))} placeholder="Longitude e.g. 77.2090" className="h-9 w-40 rounded-lg" />
+          <Button type="button" size="sm" variant="outline" className="rounded-lg" data-testid={`${testId}-apply`} onClick={applyManual}>Use</Button>
+        </div>
+        <p className="mt-1 text-slate-500">Tip: right-click the place in Google Maps or OpenStreetMap to copy its coordinates.</p>
+      </details>
       {value?.lat != null && <p data-testid={`${testId}-value`} className="text-xs text-emerald-800">Selected: {value.label ? `${value.label} · ` : ""}{Number(value.lat).toFixed(4)}, {Number(value.lng).toFixed(4)}</p>}
     </div>
   );

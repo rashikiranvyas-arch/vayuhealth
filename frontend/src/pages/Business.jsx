@@ -45,7 +45,8 @@ const Onboarding = ({ onCreated }) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await api.post("/business/org", { kind, ...form, org_type: form.org_type || KINDS[kind].types[0][0] });
+      if (!form.org_type) { toast.error("Select your practice type"); setBusy(false); return; }
+      await api.post("/business/org", { kind, ...form });
       toast.success("Business profile created");
       onCreated();
     } catch (err) { toast.error(err.message); } finally { setBusy(false); }
@@ -54,7 +55,7 @@ const Onboarding = ({ onCreated }) => {
     <div className="space-y-8" data-testid="business-onboarding">
       <div className="grid gap-4 md:grid-cols-2">
         {Object.entries(KINDS).map(([k, v]) => (
-          <button key={k} type="button" data-testid={`onboard-${k}`} onClick={() => { setKind(k); setForm((p) => ({ ...p, org_type: v.types[0][0] })); }}
+          <button key={k} type="button" data-testid={`onboard-${k}`} onClick={() => { setKind(k); setForm((p) => ({ ...p, org_type: k === "corporate" ? "company" : "" })); }}
             className={`vh-card p-6 text-left ${kind === k ? "ring-2 ring-emerald-600/40" : ""}`}>
             <v.icon className="h-8 w-8 text-emerald-700" />
             <p className="mt-3 font-display text-lg font-bold text-emerald-950">{v.title}</p>
@@ -66,10 +67,11 @@ const Onboarding = ({ onCreated }) => {
         <form onSubmit={submit} className="vh-card grid gap-4 p-6 md:grid-cols-2" data-testid="org-form">
           {kind === "healthcare" && (
             <div className="space-y-1.5"><Label>You are a</Label>
-              <select data-testid="org-type" value={form.org_type} onChange={set("org_type")} className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm">
+              <select data-testid="org-type" required value={form.org_type} onChange={set("org_type")} className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm">
+                <option value="" disabled>Select your practice type…</option>
                 {KINDS.healthcare.types.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
-              <p className="text-xs text-slate-500">{["doctor", "dispensary"].includes(form.org_type) ? "Individual Doctor / Dispensary plan" : "Clinic / Hospital plan"}</p>
+              {form.org_type && <p className="text-xs text-slate-500" data-testid="org-plan-hint">{["doctor", "dispensary"].includes(form.org_type) ? "Individual Doctor / Dispensary plan" : "Clinic / Hospital plan"} — the plan is set by this choice and checked when your facility is verified.</p>}
             </div>
           )}
           <div className="space-y-1.5"><Label>{kind === "corporate" ? "Company name" : "Practice / organisation name"}</Label><Input required data-testid="org-name" value={form.name} onChange={set("name")} className="h-10 rounded-xl" /></div>

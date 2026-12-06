@@ -61,7 +61,7 @@ export default function NearbyCare() {
       {!ready || loading ? <Spinner text="Finding nearby healthcare… (first search in an area can take up to 20 seconds)" testId="care-loading" /> : error ? <ErrorBox error={error} onRetry={reload} /> : (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="lg:col-span-3">
-            <p className="mb-3 text-xs text-slate-500" data-testid="care-counts">{data.counts.verified} verified · {data.counts.public} public listings within {data.radius_km} km{data.osm_status === "stale" ? " · public listings from cache (directory temporarily unavailable)" : data.osm_status === "error" ? " · public directory unavailable right now" : ""}</p>
+            <p className="mb-3 text-xs text-slate-500" data-testid="care-counts">{data.counts.verified} verified · {data.counts.public} public listings within {data.radius_km} km (public: {data.public_scope}){data.osm_status === "stale" ? " · public listings from cache (directory temporarily unavailable)" : data.osm_status === "error" ? " · public directory unavailable right now" : ""}</p>
             {items.length === 0 ? <p className="vh-card p-6 text-sm text-slate-500" data-testid="care-empty">No facilities match this filter in the selected radius.</p> : (
               <ul className="space-y-3" data-testid="care-list">{items.slice(0, 30).map((f, i) => <FacilityRow key={f.id} f={f} i={i} />)}</ul>
             )}

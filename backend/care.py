@@ -32,6 +32,8 @@ GUIDANCE = ("High AQI on its own does not mean you need hospital care. Most peop
 
 _mem: dict[str, tuple[float, list]] = {}
 _seen_searches: dict[str, set] = {}
+_fail: dict[str, float] = {}
+FAIL_TTL = 5 * 60
 
 
 def today() -> str:
@@ -84,7 +86,8 @@ def priority(f: dict) -> tuple:
     t = {"respiratory_clinic": 0, "hospital": 1, "clinic": 2, "dispensary": 3, "doctor": 3}.get(f["type"], 4)
     rel = 0 if f.get("respiratory") else (3 if f.get("unrelated") else (1 if f["type"] == "hospital" and f.get("emergency") else 2))
     band = 0 if f["distance_km"] <= 3 else (1 if f["distance_km"] <= 8 else 2)
-    return (0 if f["verified"] else 1, band, rel, t, f["distance_km"])
+    plan_rank = 0 if f.get("plan") == "clinic" else 1  # Clinic/Hospital plan: priority placement among verified listings in the same distance band
+    return (0 if f["verified"] else 1, band, plan_rank, rel, t, f["distance_km"])
 
 
 async def fetch_osm(db, lat: float, lng: float, radius_km: float) -> dict:
@@ -96,14 +99,25 @@ async def fetch_osm(db, lat: float, lng: float, radius_km: float) -> dict:
     if doc and time.time() - doc["at"] < OSM_TTL:
         _mem[key] = (doc["at"], doc["elements"])
         return {"status": "ok", "elements": doc["elements"], "cached": True}
+    fail = _fail.get(key)
+    if fail and time.time() - fail < FAIL_TTL:
+        return {"status": "stale" if doc else "error", "elements": doc["elements"] if doc else []}
     r_m = int(radius_km * 1000)
-    q = (f'[out:json][timeout:20];(nwr["amenity"~"^(hospital|clinic|doctors)$"](around:{r_m},{lat},{lng});'
-         f'nwr["healthcare"~"^(hospital|clinic|doctor|centre)$"](around:{r_m},{lat},{lng}););out center tags 300;')
+    if radius_km > 10:  # wide areas: hospitals and respiratory specialists only, keeps the public query light
+        q = (f'[out:json][timeout:20];(nwr["amenity"="hospital"](around:{r_m},{lat},{lng});nwr["healthcare"="hospital"](around:{r_m},{lat},{lng});'
+             f'nwr["healthcare:speciality"~"pulmo|respir|chest",i](around:{r_m},{lat},{lng}););out center tags;')
+    else:
+        q = (f'[out:json][timeout:20];(nwr["amenity"~"^(hospital|clinic|doctors)$"](around:{r_m},{lat},{lng});'
+             f'nwr["healthcare"~"^(hospital|clinic|doctor|centre)$"](around:{r_m},{lat},{lng}););out center tags;')
+    started = time.time()
     async with httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": UA}) as client:
         for url in OVERPASS:
+            if time.time() - started > 40:
+                break
             try:
                 r = await client.post(url, data={"data": q})
                 if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
+                    logger.info("overpass %s returned %s %s", url, r.status_code, r.headers.get("content-type", ""))
                     continue
                 els = [{k: e.get(k) for k in ("type", "id", "lat", "lon", "center", "tags")} for e in r.json().get("elements", [])]
                 at = time.time()
@@ -112,6 +126,7 @@ async def fetch_osm(db, lat: float, lng: float, radius_km: float) -> dict:
                 return {"status": "ok", "elements": els, "cached": False}
             except (httpx.HTTPError, ValueError) as exc:
                 logger.info("overpass %s failed: %s", url, type(exc).__name__)
+    _fail[key] = time.time()
     if doc:
         return {"status": "stale", "elements": doc["elements"], "cached": True}
     return {"status": "error", "elements": []}
@@ -144,6 +159,12 @@ async def bump(db, coll: str, flt: dict, field: str) -> None:
     await db[coll].update_one(flt, {"$inc": {field: 1}}, upsert=True)  # upsert copies the equality fields
 
 
+def seen_today(day: str) -> set:
+    for k in [k for k in _seen_searches if k != day]:
+        _seen_searches.pop(k, None)
+    return _seen_searches.setdefault(day, set())
+
+
 class TrackIn(BaseModel):
     facility_id: str = Field(..., max_length=80)
     action: Literal["directions", "call"]
@@ -161,27 +182,31 @@ def build_router(require_user, db) -> APIRouter:
         public = [p for p in public if not any(haversine_km(p["lat"], p["lng"], v["lat"], v["lng"]) < 0.1 for v in verified)]
         items = sorted(verified, key=priority) + sorted(public, key=priority)[:40]
         day = today()
-        for v in verified:
-            await bump(db, "facility_stats", {"facility_id": v["id"], "date": day}, "impressions")
+        seen = seen_today(day)
+        for v in verified:  # one impression per user per facility per day; the user id is never stored
+            if ("imp", ctx["user_id"], v["id"]) not in seen:
+                seen.add(("imp", ctx["user_id"], v["id"]))
+                await bump(db, "facility_stats", {"facility_id": v["id"], "date": day}, "impressions")
         cell = f"{round(lat, 1)}:{round(lng, 1)}"
-        seen = _seen_searches.setdefault(day, set())
-        if len(_seen_searches) > 2:
-            for k in [k for k in _seen_searches if k != day]:
-                _seen_searches.pop(k, None)
         if (ctx["user_id"], cell) not in seen:  # count each user once per cell per day; the id is never stored
             seen.add((ctx["user_id"], cell))
             await bump(db, "care_search_stats", {"cell": cell, "lat": round(lat, 1), "lng": round(lng, 1), "date": day}, "count")
-        return {"items": items, "counts": {"verified": len(verified), "public": len(public)}, "osm_status": osm["status"],
+        return {"items": items, "counts": {"verified": len(verified), "public": len(public)}, "osm_status": osm["status"], "public_scope": "hospitals and respiratory specialists" if radius_km > 10 else "hospitals, clinics and doctors",
                 "radius_km": radius_km, "guidance": GUIDANCE, "fetched_at": datetime.now(timezone.utc).isoformat(),
                 "sources": [{"name": "VayuHealth verified listings", "note": "Registration checked by a VayuHealth admin; listed while the facility's plan is active."},
                             {"name": "OpenStreetMap contributors (ODbL)", "url": "https://www.openstreetmap.org/copyright",
                              "note": "Public community listings; details may be incomplete or out of date and are not verified by VayuHealth."}]}
 
     @router.post("/track")
-    async def track(body: TrackIn, _: dict = Depends(require_user)):
+    async def track(body: TrackIn, ctx: dict = Depends(require_user)):
         if body.facility_id.startswith("osm-"):
             return {"ok": True}
-        if await db.facilities.find_one({"id": body.facility_id}, {"_id": 1}):
+        seen = seen_today(today())
+        k = ("trk", ctx["user_id"], body.facility_id, body.action)
+        if k in seen:  # count each user once per facility, action and day
+            return {"ok": True}
+        if await db.facilities.find_one({"id": body.facility_id, "verification.status": "verified"}, {"_id": 1}):
+            seen.add(k)
             await bump(db, "facility_stats", {"facility_id": body.facility_id, "date": today()}, body.action)
         return {"ok": True}
 

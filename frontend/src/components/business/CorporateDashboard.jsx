@@ -106,16 +106,17 @@ const WorkplaceInsights = ({ wid }) => {
 
       <Section title="Pollution risk forecast" eyebrow="Next 24 hours, then by day" testId="risk-forecast" right={<KindBadge kind="forecast" />}>
         <RiskStrip hourly={r.hourly} />
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {r.daily.map((x) => (
             <div key={x.date} data-testid="risk-day" className="rounded-xl border border-[#e5eee9] p-3">
               <p className="text-xs text-slate-500">{fmtDay(x.date)}</p>
-              <p className="mt-1"><AqiPill aqi={x.max_aqi} category={x.category} /></p>
-              <p className="mt-1 text-xs text-slate-600">Risk: <b>{x.risk}</b> · peak hourly</p>
+              <p className="mt-1 text-[10px] uppercase tracking-wide text-slate-400">Peak hourly AQI</p>
+              <p><AqiPill aqi={x.max_aqi} category={x.category} /></p>
+              <p className="mt-1 text-xs text-slate-600">Risk: <b>{x.risk}</b> · avg PM2.5 {x.mean_pm25}</p>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">Open-Meteo CAMS model forecast with CPCB method (rolling 24h/8h averages). Model forecasts can miss local sources such as nearby construction or traffic.</p>
+        <p className="mt-3 text-xs text-slate-500">Day cards show the worst hour of each day (peak of the rolling 24h/8h CPCB AQI), so they can be higher than a whole-day average shown elsewhere. Open-Meteo CAMS model forecast. Model forecasts can miss local sources such as nearby construction or traffic.</p>
       </Section>
 
       <Section title="Shift-wise exposure report" eyebrow="Site-level, aggregated" testId="shift-exposure" right={<div className="flex gap-1.5"><KindBadge kind="modelled" /><KindBadge kind="forecast" /></div>}>

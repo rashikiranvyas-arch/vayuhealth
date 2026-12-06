@@ -12,6 +12,8 @@ import { AreaMap, BandDistribution, PatternSection, StatCard, SummaryCard } from
 import { BillingPanel } from "@/components/business/Billing";
 
 const TYPES = [["doctor", "Individual doctor"], ["dispensary", "Dispensary"], ["clinic", "Clinic"], ["respiratory_clinic", "Respiratory / chest clinic"], ["hospital", "Hospital"]];
+const PLAN_TYPES = { doctor: ["doctor", "dispensary"], dispensary: ["doctor", "dispensary"] };
+const typesFor = (orgType) => TYPES.filter(([v]) => (PLAN_TYPES[orgType] || ["clinic", "respiratory_clinic", "hospital"]).includes(v));
 const LEVEL_STYLE = { High: "bg-red-100 text-red-800", Elevated: "bg-orange-100 text-orange-800", Typical: "bg-amber-50 text-amber-800", Low: "bg-emerald-50 text-emerald-800", Unknown: "bg-slate-100 text-slate-600" };
 
 const VerificationBadge = ({ v }) => {
@@ -23,7 +25,7 @@ const VerificationBadge = ({ v }) => {
 export const FacilityForm = ({ facility, orgType, onSaved }) => {
   const f = facility || {};
   const [form, setForm] = useState({
-    name: f.name || "", facility_type: f.facility_type || orgType || "clinic", specialties: (f.specialties || []).join(", "), address: f.address || "",
+    name: f.name || "", facility_type: f.facility_type || typesFor(orgType).find(([v]) => v === orgType)?.[0] || typesFor(orgType)[0][0], specialties: (f.specialties || []).join(", "), address: f.address || "",
     phone: f.phone || "", website: f.website || "", hours: f.hours || "", emergency: !!f.emergency, registration_number: f.registration_number || "",
     registration_authority: f.registration_authority || "",
   });
@@ -49,8 +51,9 @@ export const FacilityForm = ({ facility, orgType, onSaved }) => {
       <div className="space-y-1.5">
         <Label htmlFor="fac-type">Facility type</Label>
         <select id="fac-type" data-testid="facility-type" value={form.facility_type} onChange={set("facility_type")} className="h-10 w-full rounded-xl border border-input bg-white px-3 text-sm">
-          {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {typesFor(orgType).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        <p className="text-[11px] text-slate-500">{PLAN_TYPES[orgType] ? "Doctor / Dispensary plan. Clinics and hospitals need the Clinic / Hospital plan." : "Clinic / Hospital plan."}</p>
       </div>
       {field("specialties", "Specialties (comma separated)", { placeholder: "Pulmonology, Asthma care, General medicine" })}
       {field("phone", "Public contact phone", { required: true })}
@@ -94,7 +97,7 @@ const Insights = () => {
 
       <div className="grid gap-6 xl:grid-cols-5">
         <Section title="Locality-wise AQI distribution" eyebrow="Your service area" testId="locality-distribution" className="xl:col-span-3"
-          right={<div className="flex gap-1.5"><KindBadge kind="observed" /><KindBadge kind="modelled" /></div>}>
+          right={<div className="flex gap-1.5">{st.stations.length > 0 && <KindBadge kind="observed" />}<KindBadge kind="modelled" /></div>}>
           <AreaMap center={d.area} radiusKm={d.area.radius_km} stations={st.stations} cells={d.model_cells} label={d.facility.name} />
           {all.length > 0 && <div className="mt-4"><BandDistribution items={all} /></div>}
           <p className="mt-3 text-xs text-slate-500">Filled dots = ground stations (observed). Dashed rings = CAMS model cells (~44 km grid): neighbourhoods inside one model cell share one modelled value, so real street-level differences come only from stations.</p>

@@ -91,7 +91,7 @@ export default function Settings() {
           <div className="vh-card border-red-200 p-6" data-testid="danger-zone-card">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-red-700">Danger zone</p>
             <h3 className="mb-2 mt-1 font-display text-lg font-bold text-emerald-950">Delete account</h3>
-            <p className="text-sm leading-relaxed text-slate-600">Permanently deletes your account, profile, preferences and AI assistant history. This cannot be undone.</p>
+            <p className="text-sm leading-relaxed text-slate-600">Permanently deletes your account, profile, preferences, AI assistant history and saved places, plus any business profile, facility listing and workplaces. Payment and subscription records are kept for accounting. This cannot be undone.</p>
             <Button variant="outline" data-testid="delete-account-button" onClick={() => { setDelPw(""); setDelErr(""); setDelOpen(true); }} className="mt-4 rounded-xl border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800"><Trash2 className="mr-2 h-4 w-4" />Delete my account</Button>
           </div>
           <div className="vh-card p-6" data-testid="expansion-card">

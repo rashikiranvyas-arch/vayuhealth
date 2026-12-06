@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 12: tested the new B2B modules (Nearby Care, Healthcare Business Network, Corporate workplaces, Billing/subscriptions, Admin, role-based access) end to end. Backend: wrote a new 23-test pytest suite (tests/test_iter12_business.py) and all 23 pass. The 14 unit tests in test_business_unit.py also pass. Frontend: tested with Playwright as doc, corp, admin and a newly registered TEST_ user. Everything requested works: nav items show for the right roles (Admin only for qa.admin). The Overview Very Poor callout and bell item work. Nearby Care works: verified first, badge, public-listing labels, filters, radius, Google Maps directions, guidance. New-user onboarding through the facility form works, and so does admin approve plus +1 month in the UI, after which the user's insights unlock. The doc healthcare dashboard and its CSV work. Corporate works: plan usage, workplace cards, edit and delete in the UI, the 409 worker-limit toast, risk strip, 5 risk-day cards, shift rows, 7 recommendations with source links, privacy note, workplace and company CSV downloads, and bell workplace alerts. Billing shows launch prices with the standard price struck through, no checkout button and the payments-not-configured notice. The API returns 503. Smoke tests of the 8 older pages found no page errors. Mobile at 390px has no horizontal overflow. Problems found: the plan is chosen from org_type, which is not tied to facility_type, so a hospital can pay the doctor price. The clinic plan's 'priority placement' is not built. The 25 km Overpass query always fails. Impressions are not deduplicated. Location search shows a raw 'Request failed (502)' with no fallback for typing coordinates.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/business/org + PUT /api/business/facility", "issue": "The plan comes from org.org_type. In the onboarding form the healthcare org-type select defaults to 'doctor'. facility_type is never checked against org_type. Reproduced: a TEST org called 'Respiratory Clinic' got org_type=doctor (₹299 plan) and was approved and listed with facility_type=respiratory_clinic. A clinic or hospital can pay the doctor price unless the admin spots it. Fix: reject a facility_type outside the plan's org_types, or show org_type in the admin review card and make the user choose it explicitly."},
+      {"endpoint": "GET /api/care/nearby (care.priority)", "issue": "The Clinic/Hospital plan promises 'Priority placement among verified listings', but priority() never looks at the plan. Reproduced: a doctor-plan listing 1.1 km away ranked above Lung Care Clinic (clinic plan, 3.8 km)."},
+      {"endpoint": "GET /api/care/nearby?radius_km=25", "issue": "Returned 0 public listings with 'public directory unavailable right now' every time it was tried in Delhi. overpass-api.de gives ConnectError. The other mirror probably times out on a 25 km query in a dense city with 'out center tags 300'. The 300 cap is also a problem: 10 km already returns 294, so at 25 km the cap keeps whatever Overpass returns first, not the nearest. Lower the per-query load (for example, query 25 km as amenity=hospital only) or sort and cap on the server after fetching. Also cache failures briefly so each request does not wait for the full timeout."},
+      {"endpoint": "GET /api/care/nearby (facility_stats impressions)", "issue": "Impressions go up on every request, with no per-user or per-day dedupe (searches are deduped, impressions are not). Reloading or changing radius or filters inflates the 'Shown to nearby users' number (12 after this test run). This testing session added to the seeded Lung Care Clinic's impressions, so the seeded facility_stats now include test traffic."},
+      {"endpoint": "POST /api/care/track", "issue": "Any signed-in user can bump the directions or call count of any facility id with no limit. Add rate limiting or a per-user, per-day dedupe."},
+      {"endpoint": "GET /api/admin/facilities, /api/admin/organizations", "issue": "N+1 queries: one find_one per row for the org and owner. Fine at current scale; batch with $in later."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LocationPicker (workplace-location / facility-location)", "issue": "When Nominatim returns 502 (it is rate-limited from this IP), the user sees a raw 'Request failed (502)'. The only other option is 'Use my current location', and there is no field to enter lat/lng by hand, so a business cannot add a workplace or facility from the UI while geocoding is down. Show a friendly message and offer manual coordinates or a map click.", "selector": "[data-testid=workplace-location-search]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Notifications after workplace delete", "issue": "Bell items and toasts for a deleted workplace stay in the localStorage notification log. A toast for 'TEST_UI Plant Edited' appeared even after the workplace was deleted. History is acceptable, but stale workplace alerts could be removed when the workplace is deleted.", "affected_selectors": ["[data-testid=notification-item]"]}
+    ],
+    "design_issues": [
+      {"screen": "Workplace dialog / Facility form / Onboarding org form", "issues": ["The alert-level select, org-type select and facility-type select are native <select> elements, and shift times use native time inputs, not the shadcn Select used elsewhere in the app."]},
+      {"screen": "Corporate insights risk-day cards", "issues": ["At 1920 width the 5th risk-day card (Fri) is cut off at the right edge of the container. The day cards use the peak hourly AQI (Mon 322 Very Poor) while the Overview 72h card shows the daily AQI (Mon 170 Moderate). Both are labelled, but users can easily read them as conflicting."]},
+      {"screen": "Healthcare insights locality-distribution", "issues": ["An 'OBSERVED · STATION' badge is shown in the header even though no stations are connected (stations-status says not connected). Show it only when stations exist."]},
+      {"screen": "Settings delete-account card", "issues": ["The text says the account, profile, preferences and assistant history are deleted. It does not mention that the business profile, facility listing and workplaces are deleted too, or that billing records are kept."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter12_business.py", "/app/test_reports/pytest/iter12.xml"],
+  "action_items": [
+    "Tie the plan to the facility: validate facility_type against PLANS[org plan].org_types, or make the onboarding org-type choice explicit (no silent 'doctor' default) and show it in the admin review card",
+    "Build 'priority placement' for clinic-plan verified listings in care.priority(), or remove it from the clinic plan's feature list",
+    "Fix the 25 km Overpass query, which always fails (lighter query, server-side distance sort before the cap, short failure cache)",
+    "Deduplicate facility impressions per user, cell and day as is done for search counts; rate-limit /api/care/track",
+    "LocationPicker: show a friendly message when geocoding returns 502 and allow manual lat/lng or a map pick",
+    "Minor: hide the OBSERVED badge when there are no stations; fix risk-day card overflow; update the delete-account text"
+  ],
+  "critical_code_review_comments": [
+    "business.py check_limits: when creating, it filters {'id': {'$ne': None}}. This works, but passing exclude explicitly would be clearer.",
+    "billing.subscription_state: 'started_at' takes the earliest start of non-expired periods; fine. revoke cancels every unexpired period, including future stacked ones, which is correct.",
+    "DELETE /api/me keeps orphaned subscriptions and payment_orders on purpose (accounting). facility_stats and care_search_stats are also left behind for deleted facilities.",
+    "Checkout gives 503 correctly when no keys are set; the origin_url host check blocks open redirects; unsigned Razorpay and Cashfree webhooks return 400. The Stripe playbook does not apply: the app uses Razorpay/Cashfree, which are not configured."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter12_business.py"],
+  "success_rate": {"backend": "100% (23/23 new + 14/14 unit)", "frontend": "~95% (all requested flows pass; issues above are product gaps and UX problems)"},
+  "seed_data_creation": "No seed data was created. TEST_ users were registered and then deleted through DELETE /api/me: 2 from pytest and test_ui_eceb49@vayuhealth-test.in from the UI flow, which also removed its org, facility and workplaces. TEST_ workplaces under the corp account were created and then deleted; corp is back to 1 of 5 workplaces and 250 workers. Admin org list shows only the seeded Okhla Metal Works and Lung Care Clinic. Side effects that remain: orphaned subscription records for the deleted TEST orgs (kept by design), and extra impressions and searches in facility_stats and care_search_stats for the seeded Lung Care Clinic area.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_iter12_business.py -n 0. Use -n 0, not -p no:xdist. TestCorporate needs to run in order, so it requires serial mode or loadscope. Login is password-only; the password input is input[type=password]. The nav testids are nav-nearby-care, nav-business and nav-admin. The workplace delete button uses window.confirm. Nominatim returns 502 here, so create facilities and workplaces through the API with lat/lng. Nearby Care filters are single-select: clicking an active filter again does not clear it. Use care-filter-all.",
+  "test_credentials": "From /app/memory/test_credentials.md: doc@, corp@ and qa.admin@vayuhealth-test.in, all with password Vayu@Test2026!. All work."
+}
