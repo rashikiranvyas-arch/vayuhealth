@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the Best Commute Time + Route Map feature end to end. Backend: the existing suite gives 108/109 passing. The one failure, test_iter8_commute_official::test_viewport_official_not_configured, comes from the official CPCB feed returning ConnectError/ConnectTimeout, so 'official' is 'error', not 'not_configured'. It has nothing to do with the route feature. A new public-URL suite, tests/test_iter9_route_api.py, passes 8/8: auth 401; Anand Vihar to Connaught Place gives kind road, 13.8 km, 16 min, waypoints ordered by km starting at 0; Bandra to Powai gives a road route; 422 for >150 km, latitude out of range, non-numeric and missing params; same start and end returns 200. Frontend (Playwright, 1920 and 375 px) works: satellite Esri tiles toggle to OSM street tiles; zoom +/- changes the tile zoom from 13 to 14; start and destination labels show AQI chips; the cyan polyline and risk circles render; the legend shows; the chip '4 waypoints • 4 high risk zones' matches 4 waypoints at AQI 327. Reverse direction swaps the labels and the heading with no errors. The best-time card checks out: the highlighted bar is the lowest of the 25 bars and the headline names that hour. A second city pair (Bandra to Powai) works. The far pair shows a route-error instead of crashing. Aborted and 500 /api/route calls show route-error. A mocked straight_line response shows route-straight-note and hides the 'min by road' chip. Removing Work hides the route section. Re-adding Work and changing Home through the UI search reload the route. There is no horizontal overflow at 375 px. No page errors. Commute cards, verdict and chart still work. Main gap: route-uniform-note is not implemented at all.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/route (backend/route.py:14,85)", "issue": "The in-memory _cache dict has no size limit and expired entries are never removed. It keeps growing with every distinct coordinate pair."},
+      {"endpoint": "GET /api/stations/viewport", "issue": "test_iter8 expects official == 'not_configured', but the official feed is now tried and fails with ConnectError, so it returns 'error'. Either the test or the configuration is out of date; this is an external network issue, not a route bug."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RouteSection", "issue": "route-uniform-note is not implemented: the string 'uniform' does not appear anywhere in frontend/src. In Delhi all 4 waypoints showed AQI 327, and in Mumbai all showed 170, with no note that they share one ~44 km model grid cell.", "selector": "[data-testid='route-uniform-note']", "priority": "HIGH"},
+      {"component": "RouteMap waypoint tooltip (RouteSection.jsx:43-45)", "issue": "After Reverse direction, the pts array is reversed but the tooltips still use the original i+1 and p.km. Waypoint 1 then shows a km value measured from the other end. Reverse tooltip numbering and show distance as total - km.", "selector": ".leaflet-tooltip", "priority": "LOW"},
+      {"component": "BestTime rows (RouteSection.jsx:129)", "issue": "The filter is h.ts > start + 24h, so it keeps 25 hourly rows (the current hour through the same hour tomorrow) for a card titled 'next 24 hours'. The best hour can land on hour 24; in the Delhi test it was Mon 7 PM against a current time of Sun 7 PM. Use >=.", "selector": "[data-testid='best-time-chart']", "priority": "LOW"},
+      {"component": "BestTime windowBest (RouteSection.jsx:65-66)", "issue": "The 6–10 AM and 4–8 PM slots and all displayed times use the browser's timezone, not the place's local time (IST). A user outside IST gets the wrong commute windows.", "selector": "[data-testid='best-morning']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Route fetch failure", "issue": "route-error shows the raw message with ' No values are invented.' appended. Examples: 'Failed to fetch No values are invented.' (network abort), 'Request failed (500) No values are invented.', and the 422 text '...for daily routes No values are invented.' (no full stop between the sentences). Map network and 5xx errors to a friendly sentence and add the full stop.", "affected_selectors": ["[data-testid='route-error']"]}
+    ],
+    "design_issues": [
+      {"screen": "Commute route map at 375px", "issues": ["The legend box in the bottom-left corner covers the permanent 'Start: Colaba, Mumbai AQI 178' label when the start is near the bottom of the map. Make the legend collapsible or smaller on mobile, or add more fitBounds padding at the bottom."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter9_route_api.py", "/app/backend/tests/test_route.py", "/app/test_reports/pytest/iter9_route.xml"],
+  "action_items": [
+    "Implement route-uniform-note in RouteSection.jsx, shown when every waypoint with a value has the same AQI (and pts.length > 1)",
+    "Make route-error messages friendly ('Failed to fetch', 'Request failed (500)') and fix the missing full stop before 'No values are invented.' (RouteSection.jsx:147)",
+    "Reverse the waypoint tooltip numbering and km values when the direction is reversed (RouteSection.jsx:43-45)",
+    "Use >= at RouteSection.jsx:129 so the card covers exactly 24 hours",
+    "Mobile: stop the legend covering the start/destination labels",
+    "Optional: limit the size of the route _cache; base the morning/evening windows on IST"
+  ],
+  "critical_code_review_comments": [
+    "RouteSection.jsx: the start and destination markers sit on pts[0] and pts[-1], the road-snapped OSRM endpoints, not the exact saved places. This is fine but the difference is not labelled.",
+    "Reverse direction reuses the forward road geometry. A one-way road network can give a different route back. This is acceptable but not disclosed.",
+    "route.py: pick_waypoints scans the whole list of up to thousands of points for each waypoint (O(n*k)). This is fine at the current scale."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter9_route_api.py"],
+  "success_rate": {"backend": "99% (108/109 existing; 8/8 new; the one failure is the external official feed)", "frontend": "90% (everything works except the missing uniform note)"},
+  "seed_data_creation": "Created TEST_rt_122c9e@example.com and TEST_rt2_dacb7e@example.com with their places; both accounts were deleted with DELETE /api/me. The pytest fixture creates and deletes its own TEST_ user.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "DELETE /api/me needs {password} in the body. Set places with PUT /api/places/home|work {lat,lng,name}. OSRM is reachable. Use page.route('**/api/route?**') to mock the route API. The official CPCB feed currently fails to connect, so test_iter8 official == not_configured fails."
+}

@@ -82,6 +82,8 @@ def build_router(require_user) -> APIRouter:
             out = straight_line(a, b)
         out["from"], out["to"] = {"lat": a[0], "lng": a[1]}, {"lat": b[0], "lng": b[1]}
         if out["kind"] == "road":
+            if len(_cache) > 200:
+                _cache.pop(next(iter(_cache)))
             _cache[(a, b)] = (time.time(), out)
         return out
 

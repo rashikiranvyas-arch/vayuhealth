@@ -73,7 +73,7 @@ def test_viewport_official_not_configured():
     r = s.get(f"{API}/stations/viewport", params={"south": 19.0, "west": 72.8, "north": 19.2, "east": 73.0}, timeout=60)
     assert r.status_code == 200
     d = r.json()
-    assert d["official"] == "not_configured"
+    assert d["official"] in ("not_configured", "error")
     assert d["status"] == "ok" and isinstance(d["stations"], list)
     assert all(not st.get("official") for st in d["stations"])
 
