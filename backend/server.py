@@ -30,6 +30,7 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, Strea
 from environment import build_router as build_environment_router  # noqa: E402
 import geo  # noqa: E402
 import places  # noqa: E402
+import route  # noqa: E402
 import stations  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
@@ -315,6 +316,7 @@ app.include_router(build_environment_router(require_user, db))
 app.include_router(stations.build_router(require_user, db))
 app.include_router(geo.build_router(require_user))
 app.include_router(places.build_router(require_user, db))
+app.include_router(route.build_router(require_user))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

@@ -9,6 +9,7 @@ import { AqiBadge } from "@/components/vayu/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getBand } from "@/data/aqi";
+import { RouteSection } from "@/components/vayu/RouteSection";
 
 const KINDS = { home: { label: "Home", icon: Home, color: "#047857" }, work: { label: "Work", icon: Briefcase, color: "#c2410c" } };
 
@@ -192,6 +193,7 @@ export default function Commute() {
           {both && v && (
             <div data-testid="commute-verdict" className={`mt-5 rounded-2xl border p-4 text-sm font-medium ${v.tone === "amber" ? "border-amber-200 bg-amber-50 text-amber-900" : v.tone === "slate" ? "border-slate-200 bg-slate-50 text-slate-700" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>{v.text}</div>
           )}
+          {both && <RouteSection home={places.home} work={places.work} />}
           {both && chart.length > 1 && (
             <div className="vh-card mt-5 p-5" data-testid="commute-chart">
               <p className="vh-eyebrow">12 h back · 24 h ahead</p>
