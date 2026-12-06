@@ -151,6 +151,8 @@ export const AppProvider = ({ children }) => {
       if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: o.aqi, live: true, source: o.source, kind: o.kind, provider: o.provider, timestamp: o.timestamp };
       return { ...getCurrent(c), aqi: null, live: false };
     };
+    const histRows = historyState.cityId === city.id ? historyState.days : [];
+    const getDaily = (n) => (histRows.length >= Math.min(n, 5) ? { data: buildDaily(histRows, n), live: true } : { data: getDailySeries(city, n), live: false });
     return {
       getDaily, city, cityId: city.id, setCityId, profile, profileReady, saveProfile, user, current,
       history24: usable ? usable.history24 : getHistory24(city),

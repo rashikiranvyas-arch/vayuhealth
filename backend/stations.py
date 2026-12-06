@@ -74,7 +74,10 @@ def parse_feed(payload: dict) -> Optional[dict]:
         return None
     iaqi = {k: v.get("v") for k, v in (d.get("iaqi") or {}).items() if isinstance(v, dict)}
     vals = {p: invert_index(p, iaqi.get(p)) for p in cpcb.POLLUTANTS}
-    obs = _num((d.get("time") or {}).get("v"))
+    try:
+        obs = datetime.fromisoformat((d.get("time") or {}).get("iso")).timestamp()
+    except (TypeError, ValueError):
+        obs = None
     attrs = [a for a in (d.get("attributions") or []) if isinstance(a, dict) and "waqi" not in (a.get("name") or "").lower()]
     return {"vals": vals, "observed_at": int(obs) if obs else None,
             "provider": (attrs[0].get("name") if attrs else None) or "Unknown provider",
@@ -143,7 +146,7 @@ async def refresh_bbox(db, south, west, north, east) -> list[dict]:
         hour = feed["observed_at"] // 3600
         await db.station_observations.update_one(
             {"uid": s["uid"], "hour": hour},
-            {"$set": {"observed_at": feed["observed_at"], "name": s["name"], "lat": s["lat"], "lng": s["lng"], "provider": feed["provider"],
+            {"$set": {"schema": 2, "observed_at": feed["observed_at"], "name": s["name"], "lat": s["lat"], "lng": s["lng"], "provider": feed["provider"],
                       "provider_url": feed["provider_url"], "vals": feed["vals"]}, "$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
             upsert=True)
     return stations
@@ -168,9 +171,18 @@ def build_reading(station: dict, docs: list[dict], now: float) -> dict:
         r["age_minutes"] = round((now - obs) / 60)
     if latest_doc:
         r["provider"], r["provider_url"] = latest_doc.get("provider"), latest_doc.get("provider_url")
+    if r["age_minutes"] is not None and r["age_minutes"] < -5:
+        r["status"], r["aqi"] = "invalid", None
+        r["warnings"].append("Observation timestamp is in the future: reading rejected")
+        return r
+    if not latest_doc and last_seen and now - last_seen <= STALE_MIN * 60:
+        r["status"] = "not_loaded"
+        r["warnings"].append("Recently updated, but details were not loaded for this crowded view. Zoom in to load them.")
+        return r
     if not latest_doc or r["age_minutes"] is None or r["age_minutes"] > STALE_MIN:
         r["status"] = "stale" if obs else "no_data"
-        r["warnings"].append(f"Last update {r['age_minutes'] // 60} h ago: data unavailable" if obs else "Station reports no data")
+        hrs = r["age_minutes"] // 60 if r["age_minutes"] is not None else None
+        r["warnings"].append(f"Last update {hrs} h ago: data unavailable" if obs else "Station reports no data")
         return r
     latest = {p: latest_doc["vals"].get(p) for p in cpcb.POLLUTANTS}
     r["latest"] = latest
@@ -206,7 +218,7 @@ async def load_docs(db, bbox: tuple, now: float) -> dict[int, list]:
     south, west, north, east = bbox
     min_hour = int(now // 3600) - 24
     docs: dict[int, list] = {}
-    cur = db.station_observations.find({"lat": {"$gte": south, "$lte": north}, "lng": {"$gte": west, "$lte": east}, "hour": {"$gte": min_hour}}, {"_id": 0})
+    cur = db.station_observations.find({"lat": {"$gte": south, "$lte": north}, "lng": {"$gte": west, "$lte": east}, "hour": {"$gte": min_hour, "$lte": int(now // 3600) + 1}, "schema": 2}, {"_id": 0})
     async for d in cur:
         docs.setdefault(d["uid"], []).append(d)
     return docs

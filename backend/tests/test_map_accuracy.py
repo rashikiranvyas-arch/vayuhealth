@@ -147,3 +147,27 @@ def test_dashboard_overview_consistency(s, city):
         assert "not official" in a["standard"] and a["kind"] == "modelled"
     else:
         assert a["kind"] == "observed" and a["station"]
+
+
+def test_parse_feed_uses_true_utc_time():
+    feed = {"status": "ok", "data": {"time": {"v": 1796511600, "iso": "2026-12-05T23:00:00+05:30"}, "iaqi": {"pm25": {"v": 100}, "pm10": {"v": 80}},
+                                     "attributions": [{"name": "Delhi Pollution Control Committee"}, {"name": "World Air Quality Index Project"}]}}
+    p = stations.parse_feed(feed)
+    assert p["observed_at"] == 1796491800   # 17:30 UTC, not the local-epoch 'v'
+    assert p["provider"] == "Delhi Pollution Control Committee"
+
+
+def test_future_timestamp_rejected_and_not_loaded():
+    r = stations.build_reading(ST, [doc(1, int(NOW // 3600), GOOD, age_min=-300)], NOW)
+    assert r["status"] == "invalid" and r["aqi"] is None and r["aqi_provisional"] is None
+    r = stations.build_reading({**ST, "last_seen": NOW - 300}, [], NOW)
+    assert r["status"] == "not_loaded" and r["aqi"] is None
+
+
+def test_live_viewport_ages_never_negative(s):
+    d = s.get(f"{API}/stations/viewport?south=28.45&west=77.0&north=28.85&east=77.45").json()
+    for st in d["stations"]:
+        if st["age_minutes"] is not None:
+            assert st["age_minutes"] >= -5
+        if st["status"] == "ok":
+            assert st["age_minutes"] <= 180

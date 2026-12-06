@@ -1,0 +1,47 @@
+{
+  "summary": "AQI map locality accuracy tested end-to-end. Backend: all 72 existing pytest tests pass, plus 14 new probe tests that pass (stale contract, a CPCB recompute written separately from the app code matches hours[current].aqi for all 5 cities, first 15 hours are null, span/auth checks). Overview, map list and Air Quality ranking show the same numbers (Mumbai 287, Delhi 352, Kolkata 334, Chennai 146, Bengaluru 142, all modelled). Mumbai stations are all correctly stale with aqi=null and the UI shows 'Data unavailable'. Frontend: locality select, dashed boundary, nearest stations, model-cell info, clusters (expand on click), station detail, layer toggles, debounced fetching (4 quick pans gave 1 stations + 1 grid request), 'No localities defined' for Pune, the assistant and the regression pages all work. Found: (1) a CRITICAL timestamp bug: every fresh WAQI station has observed_at 5.5 h in the future and age_minutes is negative (UI shows '-267 min'). (2) A blocking runtime crash (getDaily undefined), which I fixed so testing could go on. (3) Map grid overflows on mobile.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/stations/viewport (stations.py:77 parse_feed)", "issue": "Uses WAQI feed time.v as the UTC epoch, but WAQI's v is local wall-clock time encoded as an epoch (v=1796511600 is '2026-12-05 23:00' as UTC, while iso is '23:00+05:30'). So for Indian stations observed_at is +5.5 h in the future. Effects: age_minutes is negative (-269 seen for all 24 fresh Delhi stations, e.g. Mandir Marg observed_at 17:00+00:00 when the true time is 11:30Z). The staleness check (age>180) lets stations up to ~8.5 h old count as fresh. The hour bucket (observed_at//3600) is ~5 h ahead, so build_reading's window range(base-23, base+1) leaves out the newest docs: hours_collected stays 0 and the official 24h AQI lags/shifts by about 5 h. The wrong time also reaches the Overview notice, the station-detail 'Observed at' and the AI assistant ('observed at 5:00 PM'). Fix: observed_at = int(datetime.fromisoformat(d['time']['iso']).timestamp()), or v minus the tz offset. Stored station_observations hour keys are also shifted and should be recomputed or ignored.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "stations.py:123,171-173 (MAX_FEEDS=30)", "issue": "Fresh stations beyond the 30 nearest have no feed and no stored doc, so build_reading marks them status 'stale' even though last_seen is recent, with the warning 'Last update 0 h ago: data unavailable'. Large NCR viewports with more than 30 fresh stations will mislabel them. Use a separate status such as 'not_fetched', or a correct message."},
+      {"endpoint": "/api/environment/location (Mumbai)", "issue": "FYI: modelled Mumbai AQI 287 'Poor' is dominated by O3 from the CAMS 8h average. This may be a model artefact (CAMS coastal O3). It is labelled modelled, but consider noting the dominant pollutant in the UI."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AppContext (whole dashboard)", "issue": "Runtime crash 'getDaily is not defined': the histRows/getDaily definitions were deleted in the last edit while still returned at line 155. FIXED by testing agent (restored the 2 lines).", "selector": "n/a", "priority": "CRITICAL (fixed)"},
+      {"component": "AqiMap station tooltip, nearest list, station-detail Age", "issue": "Shows negative ages ('-267 min') and future 'Observed at' times. Caused by the backend timestamp bug. The frontend could also guard against negative ages.", "selector": "[data-testid^='nearest-station-'], [data-testid='station-detail']", "priority": "HIGH"},
+      {"component": "AqiMap mobile 375px", "issue": "The main grid (AqiMap.jsx:192 'grid gap-5 lg:grid-cols-12' with no explicit mobile column) sizes its column to the content: aqi-map-card, map-status, locality-panel and map-station-list are 373px wide inside a 343px container, so they overflow ~30px and are clipped on the right (body overflow is hidden, so scrollWidth still reads 375). Add grid-cols-1 and min-w-0 to the children.", "selector": "[data-testid='aqi-map-card']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Dashboard live hours (data/aqi.js:166,171)", "issue": "buildLive starts each hour from the demo pointAt() values and falls back to computeAqi(pm25, pm10) when the backend gives aqi=null. Hours with missing pollutants or no valid CPCB window therefore get demo-derived, non-CPCB values instead of 'Data unavailable'. Little visible effect today because history24 and forecast only cover hours with a valid aqi.", "affected_selectors": ["[data-testid='aqi-card']"]}
+    ],
+    "design_issues": [
+      {"screen": "AQI map mobile", "issues": ["Right edge of the map card and side panels is clipped (see ui_bugs)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_map_accuracy.py", "/app/backend/tests/test_map_accuracy_probe.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "CRITICAL: fix stations.py:77 to parse WAQI time.iso (tz-aware) instead of time.v; recompute or ignore station_observations docs whose hour/observed_at are in the future; add a test that asserts age_minutes >= 0",
+    "Guard against negative or future observed_at in build_reading (treat as invalid timestamp)",
+    "Keep the AppContext getDaily restore (the testing agent re-added the lines deleted by the last edit)",
+    "Fix mobile overflow on the AqiMap grid (grid-cols-1 / min-w-0)",
+    "Do not label un-fetched fresh stations (beyond MAX_FEEDS) as 'stale'",
+    "buildLive: do not fall back to demo pointAt values or computeAqi when backend aqi is null"
+  ],
+  "critical_code_review_comments": [
+    "stations.py:77 WAQI time.v is a local-time epoch, so observed_at is shifted by the tz offset (CRITICAL)",
+    "stations.py:171-173 stale classification uses latest_doc observed_at but falls back to bounds last_seen; un-fetched fresh stations become 'stale'",
+    "data/aqi.js:171 silent demo/legacy fallback for AQI",
+    "cpcb.py: breakpoints, eligibility and window logic match the CPCB spec; my own recompute agreed for all 5 cities"
+  ],
+  "updated_files": ["/app/frontend/src/context/AppContext.jsx (restored histRows/getDaily)", "/app/backend/tests/test_map_accuracy_probe.py (new)"],
+  "success_rate": {"backend": "86/86 tests pass, but 1 critical data-correctness bug found by manual WAQI cross-check", "frontend": "~85% (all flows work after the crash fix; negative age display and mobile overflow remain)"},
+  "seed_data_creation": "Registered several throwaway users (test_probe_*/test_ui_*/test_*@example.com, full_name TEST_*). There is no user delete endpoint, so they were not removed. No other data was modified.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python3 -m pytest tests -q (pytest.ini uses xdist; for prints use -n0 -s). Cross-check WAQI feed time: compare /api/stations/viewport observed_at with the WAQI feed time.iso (script idea in iteration_4 rca). Viewport counts at test time: Bandra 4 stale, Andheri 6 stale, Powai 11 stale, Colaba 2 stale, Delhi 23 ok/20 stale, Bengaluru 7 stale, Chennai 7 stale, Kolkata 10 stale. Locality testids: locality-<id> (e.g. locality-bandra, locality-ito). The assistant route is /dashboard/ai-assistant (chat-input, chat-send-button, chat-messages).",
+  "rca of the issue": "WAQI /feed/@uid returns time: {s:'2026-12-05 23:00:00', tz:'+05:30', v:1796511600, iso:'2026-12-05T23:00:00+05:30'}. v equals the epoch of 's' read as UTC (1796511600 is 23:00Z), while the true epoch is 1796491800 (17:30Z). parse_feed takes v, so observed_at is 19800 s too late. Reproduce: GET /api/stations/viewport?south=28.45&west=77.0&north=28.85&east=77.45 shows status ok stations with age_minutes about -269 and observed_at 17:00+00:00, while WAQI iso is 17:00+05:30. Fix: fromisoformat(time.iso)."
+}

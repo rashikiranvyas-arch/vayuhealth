@@ -16,6 +16,7 @@ Responsive India-first environmental health web app (white / forest-green / mint
 - 7d/30d history: real daily averages from Open-Meteo (`/api/environment/history`). Only the landing sample card remains demo data (labelled).
 
 ## Done
+- Stage 5 (Dec 2026) AQI Map locality accuracy: `cpcb.py` (CPCB NAQI sub-indices; 24h avg for PM2.5/PM10/NO2/SO2/NH3, 8h for CO/O3; needs >=3 pollutants incl. PM, >=16/24 and >=6/8 hourly values), `stations.py` (WAQI-relayed station observations, hourly accumulation in `station_observations` schema 2 via 45-min poller, quality flags: stale >180 min, future timestamp, duplicate, invalid, conflict, not_loaded). Endpoints `/api/stations/viewport`, `/api/environment/model-grid` (Open-Meteo CAMS 0.4deg cells). Dashboard/map/ranking use one `summary` (station official AQI else modelled CPCB-method AQI, labelled not official). Map: localities (`data/localities.js`, approximate boundaries), layer toggles, clustering, station detail, nearest stations, debounced viewport fetch + caching. Tests: backend 89 pass; testing agent iteration_4 (fixed WAQI local-epoch timestamp bug, getDaily crash, mobile overflow, demo AQI fallback).
 - Stage 4 (Dec 2026): WAQI live, real history, in-app live alerts (toast + bell, on login/location change/15-min refresh, per-user dedupe), delete account (password-confirmed hard delete).
 - Stage 1 (Dec 2026): all pages. Stage 2: custom auth + DB. Stage 3: live data integration.
 - Tests: backend pytest 39/39; frontend flows verified by testing agent (iteration_2).

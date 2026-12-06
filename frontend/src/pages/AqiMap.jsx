@@ -19,6 +19,7 @@ const MIN_ZOOM_GRID = 7;
 const CELL = 0.2;
 
 const stationLook = (s) => {
+  if (s.status === "not_loaded") return { color: GREY, label: "Details not loaded (zoom in)", dashed: false };
   if (s.status === "stale" || s.status === "no_data" || s.status === "invalid") return { color: GREY, label: "Data unavailable", dashed: false };
   if (s.aqi != null) return { color: getBand(s.aqi).color, label: `AQI ${s.aqi} (official method)`, dashed: false };
   if (s.aqi_provisional != null) return { color: getBand(s.aqi_provisional).color, label: `Provisional ${s.aqi_provisional}`, dashed: true };
@@ -168,7 +169,7 @@ export default function AqiMap() {
   const inside = locality ? stations.filter((s) => inBox(s.lat, s.lng, locality.bbox)) : [];
   const insideValid = inside.filter((s) => s.status === "ok" || s.status === "conflict");
   const cell = useMemo(() => (grid.cells || []).reduce((best, c) => (!best || distanceKm(centre.lat, centre.lng, c.lat, c.lng) < distanceKm(centre.lat, centre.lng, best.lat, best.lng) ? c : best), null), [grid, centre]);
-  const unavailable = (stationRes.counts?.stale || 0) + (stationRes.counts?.no_data || 0) + (stationRes.counts?.invalid || 0);
+  const unavailable = (stationRes.counts?.stale || 0) + (stationRes.counts?.no_data || 0) + (stationRes.counts?.invalid || 0) + (stationRes.counts?.not_loaded || 0);
   const cities = CITIES.map((c) => ({ c, cur: cityNow(c) })).sort((a, b) => (b.cur.aqi ?? -1) - (a.cur.aqi ?? -1));
 
   return (
@@ -189,8 +190,8 @@ export default function AqiMap() {
         <label className="flex items-center gap-2 text-sm font-medium text-emerald-950"><Switch data-testid="layer-heatmap" checked={showHeat} onCheckedChange={setShowHeat} /><Layers className="h-4 w-4 text-orange-600" />Model heatmap <span className="text-xs font-normal text-slate-500">(modelled, ~44 km cells)</span></label>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="min-w-0 space-y-3 lg:col-span-8">
           <div className="vh-card relative z-0 overflow-hidden p-2" data-testid="aqi-map-card">
             <MapContainer center={[city.lat, city.lng]} zoom={10} minZoom={4} scrollWheelZoom style={{ height: 520, width: "100%" }}>
               <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -222,7 +223,7 @@ export default function AqiMap() {
           </div>
         </div>
 
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           <div className="vh-card p-5" data-testid="locality-panel">
             <p className="vh-eyebrow">{locality ? locality.name : city.name}</p>
             <h3 className="mb-3 font-display text-lg font-bold text-emerald-950">Nearest stations</h3>

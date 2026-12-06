@@ -168,9 +168,10 @@ export const buildLive = (city, hours, now = Date.now()) => {
     const dt = new Date(h.ts);
     p.hour = dt.getHours();
     p.day = dt.getDate();
-    p.aqi = h.aqi ?? computeAqi(p.pm25, p.pm10);
+    p.aqi = hasAir ? h.aqi : computeAqi(p.pm25, p.pm10);
     return p;
-  });
+  }).filter((p) => p.aqi != null);
+  if (!pts.length) return null;
   let idx = 0;
   pts.forEach((p, i) => { if (p.ts <= now) idx = i; });
   const withLabels = (p, i) => ({ ...p, i, label: fmtHour(p.ts), dayLabel: fmtDay(p.ts), dateLabel: fmtDate(p.ts) });
