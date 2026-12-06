@@ -41,7 +41,7 @@ export default function HealthInsights() {
               <p className="text-sm text-slate-500">cigarette-equivalents / 24h</p>
             </div>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-slate-500">A popular rule of thumb (about 22 µg/m³ of PM2.5 ≈ one cigarette a day). This is an illustrative estimate from demo data, not a clinical measure.</p>
+          <p className="mt-4 text-xs leading-relaxed text-slate-500">A popular rule of thumb (about 22 µg/m³ of PM2.5 ≈ one cigarette a day). This is an illustrative estimate, not a clinical measure.</p>
         </div>
 
         <div className="vh-card p-6" data-testid="your-risk-card">

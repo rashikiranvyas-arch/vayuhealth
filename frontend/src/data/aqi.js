@@ -155,3 +155,37 @@ export const getRisk = (aqi, profile = {}) => {
   const lvl = levels.find((l) => score <= l.max) || levels[levels.length - 1];
   return { score, sensitive, ...lvl };
 };
+
+const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+const LIVE_FIELDS = { pm25: 0, pm10: 0, no2: 0, so2: 0, o3: 0, co: 1, temp: 1, humidity: 0, wind: 0, rain: 0, pressure: 0, uv: 0, visibility: 1 };
+
+export const buildLive = (city, hours, now = Date.now()) => {
+  const hasAir = hours.some((h) => h.pm25 != null && h.pm10 != null);
+  const hasWeather = hours.some((h) => h.temp != null);
+  const pts = hours.map((h) => {
+    const p = { ...pointAt(city, Math.floor(h.ts / HOUR)), ts: h.ts };
+    Object.entries(LIVE_FIELDS).forEach(([k, d]) => { if (h[k] != null) p[k] = roundTo(h[k], d); });
+    const dt = new Date(h.ts);
+    p.hour = dt.getHours();
+    p.day = dt.getDate();
+    p.aqi = computeAqi(p.pm25, p.pm10);
+    return p;
+  });
+  let idx = 0;
+  pts.forEach((p, i) => { if (p.ts <= now) idx = i; });
+  const withLabels = (p, i) => ({ ...p, i, label: fmtHour(p.ts), dayLabel: fmtDay(p.ts), dateLabel: fmtDate(p.ts) });
+  const cur = pts[idx];
+  return {
+    hasAir,
+    hasWeather,
+    current: { ...cur, pressure: cur.pressure ?? city.pressure, uv: cur.uv ?? 0, visibility: cur.visibility ?? 10 },
+    history24: pts.slice(Math.max(0, idx - 24), idx + 1).map(withLabels),
+    forecast: pts.slice(idx + 1, idx + 73).map(withLabels),
+  };
+};
+
+export const applyStation = (current, station) => {
+  const pm25 = station.pm25 ?? current.pm25;
+  const pm10 = station.pm10 ?? current.pm10;
+  return { ...current, pm25, pm10, aqi: computeAqi(pm25, pm10) };
+};

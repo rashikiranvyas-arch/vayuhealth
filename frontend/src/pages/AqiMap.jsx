@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/vayu/CitySelect";
 import { DemoNotice, AqiBadge } from "@/components/vayu/brand";
 import { useVayu } from "@/context/AppContext";
-import { AQI_BANDS, getBand, getCurrent } from "@/data/aqi";
+import { AQI_BANDS, getBand } from "@/data/aqi";
 import { CITIES } from "@/data/cities";
 
 const FlyTo = ({ city }) => {
@@ -17,19 +17,19 @@ const FlyTo = ({ city }) => {
 };
 
 export default function AqiMap() {
-  const { city, setCityId } = useVayu();
+  const { city, setCityId, cityNow, overviewLive } = useVayu();
   const [layer, setLayer] = useState("aqi");
   const [region, setRegion] = useState("IN");
 
-  const points = useMemo(() => CITIES.map((c) => ({ c, cur: getCurrent(c) })), []);
+  const points = useMemo(() => CITIES.map((c) => ({ c, cur: cityNow(c) })), [cityNow]);
   const value = (cur) => (layer === "aqi" ? cur.aqi : layer === "pm25" ? cur.pm25 : cur.pm10);
   const colorOf = (cur) => getBand(cur.aqi).color;
   const list = points.filter((p) => region === "ALL" || p.c.country === region).sort((a, b) => b.cur.aqi - a.cur.aqi);
 
   return (
     <div>
-      <PageHeader eyebrow="Interactive map" title="AQI map" subtitle="Compare demonstration readings across Indian cities and international hubs." />
-      <DemoNotice className="mb-6" />
+      <PageHeader eyebrow="Interactive map" title="AQI map" subtitle="Compare air quality across Indian cities and international hubs." />
+      <DemoNotice scope="cities" className="mb-6" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={layer} onValueChange={setLayer}>
           <TabsList className="bg-emerald-50">
@@ -62,7 +62,7 @@ export default function AqiMap() {
               >
                 <Tooltip direction="top" offset={[0, -8]} opacity={1}>
                   <div className="text-xs">
-                    <b>{c.name}</b><br />AQI {cur.aqi} · {getBand(cur.aqi).label}<br />PM2.5 {cur.pm25} · PM10 {cur.pm10}<br /><i>Demo data</i>
+                    <b>{c.name}</b><br />AQI {cur.aqi} · {getBand(cur.aqi).label}<br />PM2.5 {cur.pm25} · PM10 {cur.pm10}<br /><i>{cur.live ? "Live model data" : "Demo data"}</i>
                   </div>
                 </Tooltip>
               </CircleMarker>

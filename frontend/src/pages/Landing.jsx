@@ -93,7 +93,7 @@ export default function Landing() {
                 <Button asChild size="lg" className="rounded-full bg-emerald-400 px-8 text-emerald-950 hover:bg-emerald-300"><Link to="/dashboard" data-testid="hero-dashboard-button">Open dashboard <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
               </Show>
             </div>
-            <p className="mt-5 text-xs text-emerald-100/60">Preview uses realistic demonstration data, not live sensor readings.</p>
+            <p className="mt-5 text-xs text-emerald-100/60">The sample card is demonstration data; the app itself uses live environmental data.</p>
           </div>
 
           <div className="vh-float lg:col-span-5" data-testid="hero-preview-card">
@@ -131,7 +131,7 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="vh-eyebrow">Cities & locations</p>
           <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-emerald-950 sm:text-4xl">Built for India, ready for the world</h2>
-          <p className="mt-3 max-w-2xl text-slate-600">{CITIES.filter((c) => c.country === "IN").length} Indian locations today, with international hubs already supported. Sample demonstration values:</p>
+          <p className="mt-3 max-w-2xl text-slate-600">{CITIES.filter((c) => c.country === "IN").length} Indian locations today, with international hubs already supported. Sample demonstration values on this page:</p>
           <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="landing-city-chips">
             {chips.map(({ c, aqi }) => {
               const b = getBand(aqi);
@@ -164,7 +164,7 @@ export default function Landing() {
       <footer className="border-t border-emerald-900/10 bg-[#062319] py-10 text-emerald-100/70">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <Logo light />
-          <p className="max-w-xl text-xs leading-relaxed" data-testid="landing-disclaimer">VayuHealth currently shows realistic demonstration data, which is simulated and not a live feed. It provides general information and is not medical advice.</p>
+          <p className="max-w-xl text-xs leading-relaxed" data-testid="landing-disclaimer">The sample card above is demonstration data. Inside the app, VayuHealth shows live Open-Meteo data and falls back to clearly labelled demonstration data if a provider is unavailable. General information only, not medical advice.</p>
         </div>
       </footer>
     </div>

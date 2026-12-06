@@ -18,7 +18,7 @@ const Side = ({ heading }) => (
       <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-white">{heading}</h2>
       <p className="mt-4 max-w-sm text-emerald-100/70">Air quality, 72-hour forecasts and personalised health guidance for cities across India.</p>
     </div>
-    <p className="text-xs text-emerald-100/50">Demonstration data only · not medical advice</p>
+    <p className="text-xs text-emerald-100/50">General information only · not medical advice</p>
     <div className="absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
   </div>
 );

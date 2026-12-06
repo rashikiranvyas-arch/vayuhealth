@@ -91,7 +91,7 @@ export default function Forecast() {
             );
           })}
         </div>
-        <p className="mt-1 text-xs text-slate-500">{weatherLabel(forecast[0])} expected in the coming hours. Hourly values are simulated.</p>
+        <p className="mt-1 text-xs text-slate-500">{weatherLabel(forecast[0])} expected in the coming hours. Hourly values are model forecasts and can change.</p>
       </div>
     </div>
   );

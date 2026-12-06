@@ -25,7 +25,7 @@ const renderText = (text) =>
 
 export default function Assistant() {
   const api = useApi();
-  const { city, current, profile, risk } = useVayu();
+  const { city, current, profile, risk, dataStatus } = useVayu();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export default function Assistant() {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const context = {
-    data_mode: "demonstration",
+    data_mode: dataStatus.mode === "live" ? "live (Open-Meteo model / WAQI station)" : "demonstration (live providers unavailable)",
     location: `${city.name}, ${city.region}`,
     aqi: current.aqi,
     category: getBand(current.aqi).label,
@@ -91,7 +91,7 @@ export default function Assistant() {
             <div className="vh-rise vh-card p-6 text-center sm:p-10" data-testid="chat-empty-state">
               <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-800"><Bot className="h-7 w-7" /></span>
               <h2 className="mt-4 font-display text-xl font-bold text-emerald-950">Ask about the air you breathe</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">VayuBot knows your location ({city.name}, AQI {current.aqi}) and health profile. It uses demonstration data and gives general guidance, not medical advice.</p>
+              <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">VayuBot knows your location ({city.name}, AQI {current.aqi}) and health profile. It uses the latest available environmental data and gives general guidance, not medical advice.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s, i) => (
                   <button key={s} onClick={() => send(s)} data-testid={`suggestion-${i}`} className="rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-900 transition-colors hover:bg-emerald-100">{s}</button>
@@ -127,7 +127,7 @@ export default function Assistant() {
           />
           <Button type="submit" disabled={busy || !input.trim()} data-testid="chat-send-button" className="h-11 rounded-xl bg-emerald-700 px-5 hover:bg-emerald-800"><Send className="h-4 w-4" /></Button>
         </form>
-        <p className="mx-auto mt-2 max-w-3xl text-[11px] text-slate-500">AI-generated guidance from demonstration data. Not medical advice; consult a doctor for symptoms.</p>
+        <p className="mx-auto mt-2 max-w-3xl text-[11px] text-slate-500">AI-generated general guidance. Not medical advice; consult a doctor for symptoms.</p>
       </div>
     </div>
   );

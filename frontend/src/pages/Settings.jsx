@@ -59,8 +59,8 @@ export default function Settings() {
         <div className="space-y-5">
           <div className="vh-card p-6" data-testid="about-data-card">
             <p className="vh-eyebrow">About the data</p>
-            <h3 className="mb-2 font-display text-lg font-bold text-emerald-950">Demonstration mode</h3>
-            <p className="text-sm leading-relaxed text-slate-600">All readings, forecasts and maps are generated realistic simulations for product demonstration. They are not live measurements, official bulletins, or a replacement for CPCB or local authority data. Live data sources will be connected in a later release.</p>
+            <h3 className="mb-2 font-display text-lg font-bold text-emerald-950">Live data sources</h3>
+            <p className="text-sm leading-relaxed text-slate-600">Weather, forecasts and air quality come from Open-Meteo (air quality is a CAMS atmospheric model estimate, not a ground sensor). WAQI station observations are used when a WAQI token is configured. If a provider is unavailable, VayuHealth shows clearly labelled demonstration data. Values are informational and not an official bulletin or a replacement for CPCB or local authority data.</p>
           </div>
           <div className="vh-card p-6" data-testid="expansion-card">
             <div className="flex items-center gap-2"><Globe2 className="h-5 w-5 text-emerald-600" /><h3 className="font-display text-lg font-bold text-emerald-950">Ready for international expansion</h3></div>

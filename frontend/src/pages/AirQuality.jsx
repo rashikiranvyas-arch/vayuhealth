@@ -7,7 +7,6 @@ import { TrendChart } from "@/components/vayu/TrendChart";
 import { useVayu } from "@/context/AppContext";
 import { AQI_BANDS, LIMITS, getBand, getDailySeries } from "@/data/aqi";
 import { CITIES, getCity } from "@/data/cities";
-import { getCurrent } from "@/data/aqi";
 import { Link } from "react-router-dom";
 
 const SERIES = {
@@ -19,17 +18,17 @@ const SERIES = {
 };
 
 export default function AirQuality() {
-  const { city, current, history24, setCityId } = useVayu();
+  const { city, current, history24, setCityId, cityNow } = useVayu();
   const [metric, setMetric] = useState("pm25");
   const [range, setRange] = useState("24h");
   const data = range === "24h" ? history24 : getDailySeries(city, range === "7d" ? 7 : 30);
   const s = SERIES[metric];
-  const ranking = CITIES.map((c) => ({ c, aqi: getCurrent(c).aqi })).sort((a, b) => b.aqi - a.aqi);
+  const ranking = CITIES.map((c) => ({ c, aqi: cityNow(c).aqi })).sort((a, b) => b.aqi - a.aqi);
 
   return (
     <div>
       <PageHeader eyebrow="Air quality" title={`Air quality in ${city.name}`} subtitle="Pollutant levels measured against India's NAAQS limits and WHO guidelines." />
-      <DemoNotice className="mb-6" />
+      <DemoNotice scope="cities" className="mb-6" />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         {Object.keys(LIMITS).map((k) => <PollutantCard key={k} id={k} value={current[k]} big />)}
@@ -55,6 +54,7 @@ export default function AirQuality() {
             </Tabs>
           </div>
         </div>
+        {range !== "24h" && <p data-testid="history-demo-note" className="mb-2 text-xs text-amber-800">7-day and 30-day history uses demonstration data; a historical data provider is not connected yet.</p>}
         <TrendChart testId="air-trend-chart" height={300} data={data} unit={s.unit} series={[{ key: metric, name: s.name, color: s.color }]} />
       </div>
 
@@ -74,7 +74,7 @@ export default function AirQuality() {
 
         <div className="vh-card p-6 lg:col-span-3" data-testid="city-ranking-card">
           <p className="vh-eyebrow">Compare locations</p>
-          <h3 className="mb-4 font-display text-lg font-bold text-emerald-950">Most to least polluted (demo)</h3>
+          <h3 className="mb-4 font-display text-lg font-bold text-emerald-950">Most to least polluted</h3>
           <div className="max-h-[360px] space-y-1.5 overflow-y-auto pr-1 vh-scroll">
             {ranking.map(({ c, aqi }, i) => (
               <button key={c.id} onClick={() => setCityId(c.id)} data-testid={`rank-row-${c.id}`} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-emerald-50 ${c.id === city.id ? "bg-emerald-50 ring-1 ring-emerald-300" : ""}`}>

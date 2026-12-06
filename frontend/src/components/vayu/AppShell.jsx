@@ -41,7 +41,7 @@ const NavList = ({ onNavigate }) => (
 );
 
 const SidebarBody = ({ onNavigate }) => {
-  const { current, city } = useVayu();
+  const { current, city, dataStatus } = useVayu();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const b = getBand(current.aqi);
@@ -64,7 +64,7 @@ const SidebarBody = ({ onNavigate }) => {
             <span className="font-display text-3xl font-extrabold text-emerald-950">{current.aqi}</span>
             <span className="text-sm font-semibold" style={{ color: b.text }}>{b.label}</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Demonstration data</p>
+          <p className="mt-1 text-[11px] text-slate-500">{dataStatus.mode === "live" ? "Live data" : dataStatus.mode === "loading" ? "Loading…" : "Demonstration data"}</p>
         </div>
         <div className="rounded-xl border border-[#e5eee9] p-2.5" data-testid="account-box">
           <div className="flex items-center gap-3">
@@ -85,6 +85,7 @@ const SidebarBody = ({ onNavigate }) => {
 
 const Shell = () => {
   const [open, setOpen] = useState(false);
+  const { dataStatus } = useVayu();
   const { pathname } = useLocation();
   const fullBleed = pathname.endsWith("/ai-assistant");
   return (
@@ -106,7 +107,7 @@ const Shell = () => {
               <Menu className="h-5 w-5" />
             </button>
             <div className="lg:hidden"><Logo to="/dashboard" /></div>
-            <p className="hidden text-xs text-slate-500 lg:block">Realistic demonstration data · simulation for product preview, not a live feed</p>
+            <p data-testid="data-source-line" className="hidden text-xs text-slate-500 lg:block">{dataStatus.line}</p>
           </div>
           <div className="flex items-center gap-3">
             <DemoBadge />

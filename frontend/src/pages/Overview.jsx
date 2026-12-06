@@ -101,6 +101,7 @@ export default function Overview() {
               </TabsList>
             </Tabs>
           </div>
+          {range !== "24h" && <p data-testid="history-demo-note" className="mb-2 text-xs text-amber-800">7-day and 30-day history uses demonstration data; a historical data provider is not connected yet.</p>}
           <TrendChart testId="pollution-trend-chart" data={trend} unit="µg/m³" series={[{ key: "pm25", name: "PM2.5", color: "#10b981" }, { key: "pm10", name: "PM10", color: "#104c3a" }]} refLine={{ value: 60, label: "NAAQS PM2.5 (24h) 60" }} />
         </div>
 

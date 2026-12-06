@@ -27,6 +27,7 @@ from auth_utils import (  # noqa: E402
     set_session_cookie, verify_password,
 )
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
+from environment import build_router as build_environment_router  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -62,8 +63,9 @@ BASE_PROMPT = (
     "You are VayuBot, the AI Health Assistant inside VayuHealth, an environmental health intelligence "
     "platform (India-first). Give concise, practical, empathetic guidance about air quality, weather and "
     "respiratory health. Use short paragraphs or bullet points. Use Indian NAQI categories when quoting AQI.\n"
-    "IMPORTANT: All readings in this app are DEMONSTRATION data, not live sensor feeds. Mention this briefly "
-    "when quoting numbers, and never present them as real-time measurements.\n"
+    "IMPORTANT: The context field data_mode says whether the numbers are live (Open-Meteo atmospheric model or WAQI "
+    "station) or demonstration data. Air quality from Open-Meteo is a model estimate, not a ground sensor. When "
+    "quoting numbers, say briefly which kind they are; never call demonstration data live or official.\n"
     "You are not a doctor: for severe symptoms (breathlessness, chest pain, wheezing that does not settle) "
     "advise seeing a medical professional. Do not diagnose.\n"
 )
@@ -136,7 +138,7 @@ class ChatIn(BaseModel):
 
 @api_router.get("/")
 async def root():
-    return {"message": "VayuHealth API", "data_mode": "demonstration"}
+    return {"message": "VayuHealth API"}
 
 
 @api_router.post("/auth/register", status_code=201)
@@ -283,7 +285,7 @@ async def chat(body: ChatIn, ctx: dict = Depends(require_user)):
 
 
 app.include_router(api_router)
-
+app.include_router(build_environment_router(require_user))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

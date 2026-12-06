@@ -132,7 +132,12 @@ class ProfileUpdate(BaseModel):
     @field_validator("full_name")
     @classmethod
     def _name(cls, v):
-        return " ".join(v.split()) if v else v
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if len(v) < 2:
+            raise ValueError("Full name must be at least 2 characters")
+        return v
 
     @field_validator("phone")
     @classmethod
