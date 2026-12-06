@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend-only retest of the 401 bug after login (API_BASE same-origin fix) and the recharts width(-1) warning. Primary preview URL: doc login -> /dashboard, Overview loads, zero 4xx after login (no 401 on /me/profile, /me/preferences, /environment/overview, /auth/me); reload keeps session; navigated to Air Quality, Forecast, Health Insights, AQI Map, Commute, Nearby Care, For Business, Overview with zero failed requests; all /api calls go to the page's own origin; logout -> /sign-in. Cross-origin simulation: served the app on a fake origin https://alt-host.example.test via Playwright page.route proxy -> every API call went to the relative alt-host/api/*, vayu_session cookie was set for alt-host, login reached /dashboard with no 401s after login. The real alternate host (*.cluster-12.preview.emergentcf.cloud) returns 403 Forbidden even in a headless browser (Cloudflare), so I could not test it directly. No recharts 'width(-1) and height(-1)' warnings on any page I visited. CSV downloads work: healthcare (vayuhealth-area-report-*.csv) and corporate company report (vayuhealth-company-report-*.csv). Registering a TEST_ user lands on /dashboard with no 401s, and the session survives a reload. That user was deleted afterwards via DELETE /api/me (200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "lib/api.js API_BASE logic is correct: absolute URL only when window.location.origin matches REACT_APP_BACKEND_URL's origin, else relative /api. credentials:'same-origin' works for both cases because the request is always same-origin.",
+    "When logged out, /api/auth/me is called twice and returns 401 each time (expected: React StrictMode runs effects twice in dev). Harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted one TEST_ user (test_reg_1796593550@vayuhealth-test.in). Seeded accounts were not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The real alternate preview host returns 403 to automation. Use a page.route proxy on a fake origin to test cross-origin behaviour. The login password field is #login-password and the register password fields are #register-password and #register-confirm. Nav testids are nav-{id}.",
+  "rca of the issue": "Login worked, but the session cookie (Secure, SameSite=Lax) was not sent because the page was on another host and the absolute REACT_APP_BACKEND_URL made those calls cross-site, so the next requests got 401 and the user was sent back to login. Fixed by using a relative /api when the page origin differs from the backend URL. Verified with a simulated alternate origin."
+}
