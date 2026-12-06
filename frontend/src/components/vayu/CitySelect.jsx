@@ -23,7 +23,7 @@ export const CitySelect = ({ className = "" }) => {
             {list.map((c) => (
               <SelectItem key={c.id} value={c.id} data-testid={`city-option-${c.id}`}>
                 {c.name}
-                <span className="ml-1.5 text-xs text-muted-foreground">{c.country === "IN" ? c.region : c.region}</span>
+                <span className="ml-1.5 text-xs text-muted-foreground">{c.region}</span>
               </SelectItem>
             ))}
           </SelectGroup>

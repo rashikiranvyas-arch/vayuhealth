@@ -129,7 +129,7 @@ export const AppProvider = ({ children }) => {
     if (geo.mode === "auto") {
       if (geo.place) return gpsCity(geo.place, false);
       if (["idle", "requesting"].includes(geo.status) || (geo.status === "active" && !geo.place)) return LOCATING;
-      if (geo.last) return gpsCity({ ...geo.last.place, lat: geo.last.lat, lng: geo.last.lng }, true);
+      if (geo.last && geo.status !== "denied") return gpsCity({ ...geo.last.place, lat: geo.last.lat, lng: geo.last.lng }, true);
     }
     return getCity(cityId || DEFAULT_CITY_ID);
   }, [geo.mode, geo.status, placeKey, lastKey, cityId]); // eslint-disable-line react-hooks/exhaustive-deps
