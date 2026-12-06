@@ -32,10 +32,10 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const deleteAccount = useCallback(async (password) => {
+    const id = user?.id;
     await api.del("/me", { password });
-    localStorage.clear();
-    setUser(null);
-  }, []);
+    ["vh_city", `vh_notifs_${id}`, `vh_alert_seen_${id}`].forEach((k) => localStorage.removeItem(k));
+  }, [user]);
 
   const value = useMemo(() => ({ user, setUser, loading, login, register, logout, deleteAccount }), [user, loading, login, register, logout, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

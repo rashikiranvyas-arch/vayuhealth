@@ -9,7 +9,7 @@ export const NotificationBell = () => {
   return (
     <Popover onOpenChange={(o) => !o && markAllRead()}>
       <PopoverTrigger asChild>
-        <button data-testid="notification-bell" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className="relative grid h-9 w-9 place-items-center rounded-lg border border-[#e3ece7] text-emerald-900 transition-colors hover:bg-emerald-50">
+        <button data-testid="notification-bell" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[#e3ece7] text-emerald-900 transition-colors hover:bg-emerald-50">
           <Bell className="h-[18px] w-[18px]" />
           {unread > 0 && <span data-testid="notification-unread-count" className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}
         </button>

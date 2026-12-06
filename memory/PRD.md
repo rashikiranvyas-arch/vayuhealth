@@ -12,10 +12,11 @@ Responsive India-first environmental health web app (white / forest-green / mint
 
 ## Data sources
 - Open-Meteo weather + air-quality (CAMS model estimate, past 24h + next 72h). Labelled "model data", never as station/official.
-- WAQI station feed: implemented, activates when `WAQI_API_TOKEN` is set in backend env (status `not_configured` now; unit-tested with mocked responses only).
-- 7d/30d history charts and the landing sample card remain demonstration data (labelled).
+- WAQI station feed: active (WAQI_API_TOKEN set). Nearest station via /map/bounds (<=40 km, needs numeric AQI), then /feed/@uid; PM index converted to µg/m³. Falls back to Open-Meteo model when no station.
+- 7d/30d history: real daily averages from Open-Meteo (`/api/environment/history`). Only the landing sample card remains demo data (labelled).
 
 ## Done
+- Stage 4 (Dec 2026): WAQI live, real history, in-app live alerts (toast + bell, on login/location change/15-min refresh, per-user dedupe), delete account (password-confirmed hard delete).
 - Stage 1 (Dec 2026): all pages. Stage 2: custom auth + DB. Stage 3: live data integration.
 - Tests: backend pytest 39/39; frontend flows verified by testing agent (iteration_2).
 

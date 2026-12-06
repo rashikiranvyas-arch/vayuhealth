@@ -102,7 +102,7 @@ async def fetch_waqi(client: httpx.AsyncClient, lat: float, lng: float) -> dict:
                 return parsed
         return {"status": "no_station"}
     except Exception as exc:
-        logger.warning("WAQI fetch failed: %s", exc)
+        logger.warning("WAQI fetch failed: %r", exc)
         return {"status": "error"}
 
 
@@ -115,7 +115,7 @@ async def fetch_open_meteo(client: httpx.AsyncClient, lat: float, lng: float):
     air = None if isinstance(results[1], Exception) else results[1].get("hourly")
     for r in results:
         if isinstance(r, Exception):
-            logger.warning("Open-Meteo fetch failed: %s", r)
+            logger.warning("Open-Meteo fetch failed: %r", r)
     return weather, air
 
 
@@ -225,7 +225,7 @@ def build_router(require_user) -> APIRouter:
                 if data:
                     cache_put(key, data)
             except Exception as exc:
-                logger.warning("Open-Meteo history failed: %s", exc)
+                logger.warning("Open-Meteo history failed: %r", exc)
                 data = []
         return {"provider": "open-meteo", "status": "ok" if data else "error", "days": data[-days:]}
 
@@ -248,7 +248,7 @@ def build_router(require_user) -> APIRouter:
                     out["points"][p.id] = {"pm25": cur["pm2_5"], "pm10": cur["pm10"]}
             out["status"] = "ok" if out["points"] else "error"
         except Exception as exc:
-            logger.warning("Open-Meteo overview failed: %s", exc)
+            logger.warning("Open-Meteo overview failed: %r", exc)
         if out["status"] == "ok":
             cache_put(key, out)
         return out

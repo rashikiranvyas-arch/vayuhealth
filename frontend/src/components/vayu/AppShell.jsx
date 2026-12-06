@@ -112,7 +112,7 @@ const Shell = () => {
             <p data-testid="data-source-line" className="hidden text-xs text-slate-500 lg:block">{dataStatus.line}</p>
           </div>
           <div className="flex items-center gap-3">
-            <DemoBadge />
+            <div className="hidden sm:block"><DemoBadge /></div>
             <NotificationBell />
           </div>
         </header>

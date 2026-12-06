@@ -57,7 +57,10 @@ def test_location_live(sess):
     r = sess.get(f"{BASE_URL}/api/environment/location?lat=19.07&lng=72.87")
     assert r.status_code == 200
     d = r.json()
-    assert d["waqi"]["status"] == "not_configured"
+    # WAQI token is configured since stage 4; Mumbai stations may report no numeric aqi
+    assert d["waqi"]["status"] in ("ok", "no_station", "error")
+    if d["waqi"]["status"] == "ok":
+        assert d["waqi"]["distance_km"] <= 40
     assert d["status"]["weather"] == "ok" and d["status"]["air_quality"] == "ok"
     assert len(d["hours"]) >= 90
     assert isinstance(d["hours"][0]["pm25"], (int, float))

@@ -1,0 +1,47 @@
+{
+  "summary": "Stage 4 tested end to end: WAQI nearest station, real 7d/30d history, live in-app alerts (toast and bell), Delete Account, plus regression on desktop 1920 and mobile 375. Backend: 51 pytest tests, 50/51 pass on first run. Two failures, neither is a stage-4 bug: (a) test_stage3_regression asserted waqi=='not_configured', which is out of date now that the token is set (fixed); (b) test_overview_multi_city failed once, passed on 3 reruns: an intermittent Open-Meteo upstream failure. WAQI check per city: Delhi uses Mandir Marg (2.4 km), London uses London (0 km), Singapore uses Central (2.7 km). Mumbai, Bengaluru and Kolkata have no station with a numeric AQI right now (their WAQI stations report aqi '-'), so they correctly show 'Live · model data' with the 'No WAQI station within 40 km' text. No far-away station was ever reported. History: 7 and 30 points with the live note on both Overview and Air Quality, and the values differ per city. Alerts: low thresholds plus a city change give toasts and an unread badge; the panel lists city, level and a 'LIVE DATA' tag; closing the panel clears the badge; Clear empties the list; high thresholds give the 'Air in London is within your limits' toast and no breach item; with push off a city change gives no toast but the bell still records items; notifications are per user (vh_notifs_<id>) and not shared after logout and login as user B. Delete account: cancel works, a wrong password shows 'Incorrect password' and keeps the account, the correct password deletes and shows a toast, old credentials then fail with 'Incorrect email or password', and re-registering gives a blank profile. Deleting user A leaves user B's profile and preferences intact. Regression passed: login, logout, profile save, settings save, map (17 markers), AI chat (streamed reply quotes live WAQI data). No horizontal overflow at 375px.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/environment/overview", "issue": "Intermittent upstream Open-Meteo failure: failed in 1 of 4 runs. The log line 'Open-Meteo overview failed: ' has an empty message (likely an httpx timeout whose str() is empty). Log repr(exc) or type(exc).__name__ instead (environment.py:251, same pattern at lines 105, 118 and 228)."},
+      {"endpoint": "JWT", "issue": "PyJWT InsecureKeyLengthWarning: the HMAC secret is only 12 bytes. Use a secret of 32 bytes or more in backend/.env."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NotificationContext (reload / re-login dedupe)", "issue": "Each page reload or new login adds the same alerts to the bell again as new unread items, and re-shows their toasts, even though their keys are already in vh_alert_seen_*. Reproduced: unread went 2 -> 4 -> 6 over successive reloads in the same city. Cause: lastCity is a ref that starts as null, so cityChanged is true on every mount, and NotificationContext.jsx:31 bypasses the seen set when cityChanged is true. Persist lastCity, or only bypass dedupe on a real user city change (not the first evaluation after mount).", "selector": "[data-testid=notification-unread-count]", "priority": "MEDIUM"},
+      {"component": "NotificationContext (initial evaluation race)", "issue": "Alerts are evaluated before the user's profile and preferences have loaded, so the defaults are used (DEFAULT_PROFILE alerts: 150/60, push:true). Seen once: with push saved OFF, a breach toast still appeared after a reload. Cause: the effect at NotificationContext.jsx:26 only waits for dataStatus.mode !== 'loading'; it should also wait for profileReady from useVayu().", "selector": "[data-sonner-toast]", "priority": "MEDIUM"},
+      {"component": "Settings delete account redirect", "issue": "After a successful deletion the user lands on /sign-in, not / (landing) as specified. deleteAccount() calls setUser(null) first, so the Protected route (App.js:25) redirects to /sign-in before navigate('/') runs (Settings.jsx:31-33). Navigate first, or have the Protected redirect respect it.", "selector": "[data-testid=delete-confirm-button]", "priority": "LOW"},
+      {"component": "Toaster position overlapping header controls", "issue": "Sonner toasts sit top-right (App.js:50) with a 9s duration for alerts. On desktop they cover the city-selector, the data badge, the bell and the top of the notification panel, including its Clear button. Mouse clicks on the city-selector and Clear hit the toast while it is visible. Move the toaster to bottom-right, or add a top offset.", "selector": "[data-testid=city-selector], [data-testid=notification-clear]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile 375 header", "issues": ["The 'LIVE · WAQI STATION' badge wraps to two lines and crowds the VayuHealth logo text.", "The bell button is squeezed to about 25px wide (it should be h-9 w-9 = 36px), which makes a small touch target. Add shrink-0 to the bell, or hide or shorten the badge on mobile."]},
+      {"screen": "Mobile delete-account dialog", "issues": ["The dialog spans the full width edge to edge with no side margin or rounded corners. Add mx-4 rounded-2xl at small screen sizes."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_stage4_extra.py", "/app/backend/tests/test_stage4.py", "/app/backend/tests/test_stage3_regression.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "NotificationContext.jsx: stop re-adding and re-toasting already-seen alerts on every mount (reload or login). Only bypass dedupe on a real city change.",
+    "NotificationContext.jsx: skip alert evaluation until profileReady is true, so the user's own thresholds and push setting are used.",
+    "Settings.jsx / AuthContext.jsx: after account deletion, redirect to '/' rather than '/sign-in'.",
+    "App.js Toaster: move it away from the top-right header controls (or offset it) so toasts do not cover the city-selector, bell and notification panel.",
+    "AppShell mobile header: stop the bell from shrinking (shrink-0) and shorten or hide the status badge under 400px.",
+    "environment.py: log repr(exc) in the WAQI and Open-Meteo warnings.",
+    "Optional: deleteAccount calls localStorage.clear(), which also wipes other users' notification history on the same device. Remove only this user's keys."
+  ],
+  "critical_code_review_comments": [
+    "NotificationContext.jsx:19-20: items and seen are initialised once from user-specific keys. This is safe only because AppShell unmounts on logout. If the user changes without a remount, the effect at line 24 would write the old user's items into the new user's key. Re-read the keys when user.id changes.",
+    "NotificationContext.jsx effect dependencies include current and forecast, which are new objects on every AppContext memo recompute (for example when the profile or overview loads). Dedupe stops this from duplicating alerts, but the toast and localStorage logic runs more often than needed.",
+    "AuthContext deleteAccount: localStorage.clear() is broader than needed.",
+    "WAQI: the bounds query takes the 3 nearest stations with numeric aqi and checks the 40 km limit correctly. Mumbai, Bengaluru and Kolkata currently fall back because WAQI reports aqi '-' for their stations; this is upstream data, not a code bug."
+  ],
+  "updated_files": ["/app/backend/tests/test_stage3_regression.py (stale waqi not_configured assertion updated)", "/app/backend/tests/test_stage4_extra.py (new)"],
+  "success_rate": {"backend": "100% after the stale assertion fix (51/51); 1 flaky upstream test", "frontend": "~88% (all core flows work; 3 behaviour bugs plus layout issues)"},
+  "flaky_tests": ["tests/test_environment.py::test_overview_multi_city - Open-Meteo upstream, failed 1 of 4 runs (25%)"],
+  "seed_data_creation": "Only TEST users (test_ui_*, test_s4x_*) were created; all were deleted via DELETE /api/me at the end. No seeded or user data was touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Routes live under /dashboard/* (alerts, settings, air-quality, map, ai-assistant, profile). Sonner toasts cover the top-right header controls. In Playwright, open city-selector by focus + Enter, then click [data-testid=city-option-<id>]. Do NOT remove toast DOM nodes manually: that crashes React with an insertBefore error. Set slider thresholds with focus on [role=slider] + Home/End. Run pytest via the root pytest.ini (xdist) with REACT_APP_BACKEND_URL exported.",
+  "rca of the issue": "Duplicate alerts on reload: lastCity is a useRef(null), so on every mount cityChanged is true and the filter (cityChanged || !seen.has(key)) lets every alert through. Push-off toast race: buildAlerts runs with DEFAULT_PROFILE.alerts when /environment/location (backend-cached, fast) returns before /me/preferences. Delete redirect: setUser(null) triggers Protected's <Navigate to='/sign-in'> before navigate('/') runs."
+}

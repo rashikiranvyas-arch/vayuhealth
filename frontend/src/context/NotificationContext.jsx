@@ -13,7 +13,7 @@ const load = (key) => {
 };
 
 export const NotificationProvider = ({ children }) => {
-  const { user, city, current, forecast, profile, dataStatus } = useVayu();
+  const { user, city, current, forecast, profile, profileReady, dataStatus } = useVayu();
   const storeKey = `vh_notifs_${user?.id}`;
   const seenKey = `vh_alert_seen_${user?.id}`;
   const [items, setItems] = useState(() => load(storeKey));
@@ -24,9 +24,9 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => { localStorage.setItem(storeKey, JSON.stringify(items)); }, [items, storeKey]);
 
   useEffect(() => {
-    if (dataStatus.mode === "loading") return;
+    if (dataStatus.mode === "loading" || !profileReady) return;
     const alerts = buildAlerts({ city, current, forecast, prefs });
-    const cityChanged = lastCity.current !== city.id;
+    const cityChanged = lastCity.current !== null && lastCity.current !== city.id;
     lastCity.current = city.id;
     const fresh = alerts.filter((a) => cityChanged || !seen.current.has(a.key));
     alerts.forEach((a) => seen.current.add(a.key));
@@ -45,7 +45,7 @@ export const NotificationProvider = ({ children }) => {
     if (pushOn) {
       fresh.forEach((a) => (a.level === "high" ? toast.error : toast.warning)(a.title, { description: a.body, duration: 9000 }));
     }
-  }, [city, current, forecast, prefs, dataStatus.mode, seenKey]);
+  }, [city, current, forecast, prefs, profileReady, dataStatus.mode, seenKey]);
 
   const markAllRead = useCallback(() => setItems((p) => p.map((i) => ({ ...i, read: true }))), []);
   const clear = useCallback(() => setItems([]), []);

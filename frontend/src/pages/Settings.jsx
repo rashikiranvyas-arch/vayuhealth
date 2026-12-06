@@ -17,7 +17,7 @@ import { CITIES } from "@/data/cities";
 export default function Settings() {
   const { profile, saveProfile, setCityId } = useVayu();
   const [s, setS] = useState(profile.settings);
-  const { deleteAccount } = useAuth();
+  const { deleteAccount, setUser } = useAuth();
   const navigate = useNavigate();
   const [delOpen, setDelOpen] = useState(false);
   const [delPw, setDelPw] = useState("");
@@ -31,6 +31,7 @@ export default function Settings() {
       await deleteAccount(delPw);
       toast.success("Your account and all saved data were permanently deleted");
       navigate("/", { replace: true });
+      setUser(null);
     } catch (e) {
       setDelErr(e.message);
     } finally {
@@ -100,7 +101,7 @@ export default function Settings() {
         </div>
       </div>
       <AlertDialog open={delOpen} onOpenChange={setDelOpen}>
-        <AlertDialogContent data-testid="delete-account-dialog">
+        <AlertDialogContent data-testid="delete-account-dialog" className="w-[calc(100%-2rem)] rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
             <AlertDialogDescription>Enter your password to confirm. All your data will be erased and you will be logged out.</AlertDialogDescription>
