@@ -1,0 +1,160 @@
+{
+  "project_name": "VayuHealth – Environmental Health Intelligence Platform",
+  "version": "1.0.0",
+  "theme_strategy": {
+    "palette_archetype": "ARCHETYPE 1: Organic & Earthy (Trust, Growth, Calm) blended with Precision SaaS Dashboard (Clean White, Forest-Green, Mint-Green)",
+    "mode": "Light mode primary with support for soothing night/dark mode; clean white crisp background, deep forest-green anchors, mint-green active indicators and energetic accents",
+    "emotional_tone": "Scientific rigor meets biological wellness. Breathable, restorative, crystal-clear, high-trust intelligence."
+  },
+  "colors": {
+    "palette": {
+      "forest_950": "#062319",
+      "forest_900": "#0a3628",
+      "forest_800": "#104c3a",
+      "forest_700": "#16654e",
+      "forest_600": "#1f8365",
+      "mint_500": "#10b981",
+      "mint_400": "#34d399",
+      "mint_300": "#6ee7b7",
+      "mint_100": "#d1fae5",
+      "mint_50": "#ecfdf5",
+      "cream_white": "#fcfdfc",
+      "surface_card": "#ffffff",
+      "border_subtle": "#e6ede9",
+      "border_subtle_dark": "#1d382f",
+      "text_primary": "#0e2019",
+      "text_secondary": "#435d53",
+      "text_muted": "#6a8277"
+    },
+    "aqi_scale": {
+      "good": { "range": "0-50", "color": "#10b981", "badge_bg": "#ecfdf5", "badge_border": "#a7f3d0", "label": "Good", "risk": "Minimal Risk" },
+      "moderate": { "range": "51-100", "color": "#84cc16", "badge_bg": "#f7fee7", "badge_border": "#d9f99d", "label": "Satisfactory / Moderate", "risk": "Acceptable Air" },
+      "unhealthy_sensitive": { "range": "101-200", "color": "#f59e0b", "badge_bg": "#fffbeb", "badge_border": "#fde68a", "label": "Moderate / Unhealthy for Sensitive", "risk": "Respiratory Advisory" },
+      "unhealthy": { "range": "201-300", "color": "#ea580c", "badge_bg": "#fff7ed", "badge_border": "#fed7aa", "label": "Poor / Unhealthy", "risk": "Elevated Danger" },
+      "very_unhealthy": { "range": "301-400", "color": "#dc2626", "badge_bg": "#fef2f2", "badge_border": "#fecaca", "label": "Very Poor", "risk": "Severe Vulnerability" },
+      "severe": { "range": "401-500+", "color": "#7f1d1d", "badge_bg": "#450a0a", "badge_border": "#991b1b", "label": "Severe / Hazardous", "risk": "Emergency Precautions" }
+    },
+    "cta_button": {
+      "primary": "bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm hover:shadow transition-all duration-200",
+      "secondary": "bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200",
+      "mint_accent": "bg-emerald-500 hover:bg-emerald-600 text-white font-medium"
+    }
+  },
+  "typography": {
+    "headline_font": "Plus Jakarta Sans, Outfit, DM Sans, system-ui",
+    "body_font": "Inter, DM Sans, -apple-system, sans-serif",
+    "mono_font": "JetBrains Mono, Menlo, monospace",
+    "rules": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-emerald-950",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-emerald-950",
+      "h3": "text-xl sm:text-2xl font-semibold tracking-tight text-emerald-900",
+      "h4": "text-lg sm:text-xl font-medium text-emerald-900",
+      "body": "text-base text-slate-600 leading-relaxed",
+      "caption": "text-xs font-mono uppercase tracking-[0.18em] text-emerald-700 font-semibold"
+    }
+  },
+  "layout_and_grids": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "dashboard_shell": "flex h-screen bg-[#f7faf8] overflow-hidden",
+    "sidebar_width": "w-64 flex-shrink-0 border-r border-[#e3ece7] bg-white flex flex-col justify-between",
+    "content_area": "flex-1 overflow-y-auto min-w-0 bg-[#f8fbf9]",
+    "card_style": "bg-white border border-[#e5eee9] rounded-2xl p-6 shadow-[0_2px_12px_rgba(16,76,58,0.04)] hover:shadow-[0_4px_20px_rgba(16,76,58,0.08)] transition-all duration-200",
+    "bento_grid": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "banner_disclaimer": "bg-emerald-50/90 border border-emerald-200/80 px-4 py-2 text-xs text-emerald-800 rounded-xl flex items-center justify-between"
+  },
+  "demonstration_notice": {
+    "badge_text": "DEMO / SIMULATION MODE",
+    "explicit_notice": "Labelled Demonstration Data – Sensor simulations for educational & operational testing. Not legal compliance live feed."
+  },
+  "image_urls": [
+    {
+      "category": "hero_background",
+      "description": "Aerial misty green pine forest representing pure oxygen and pristine air",
+      "url": "https://images.unsplash.com/photo-1542273917363-3b1817f69a2d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwxfHxjbGVhbiUyMGZvcmVzdCUyMG5hdHVyZSUyMG1pc3R5JTIwdHJlZXN8ZW58MHx8fHwxNzk2NTQ1OTAyfDA&ixlib=rb-4.1.0&q=85",
+      "recommended_usage": "Landing page hero atmospheric banner or background texture overlay"
+    },
+    {
+      "category": "health_breathing",
+      "description": "Young woman taking a deep breath of fresh mountain and forest air",
+      "url": "https://images.unsplash.com/photo-1553949287-13682b04885f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHw0fHxwZXJzb24lMjBicmVhdGhpbmclMjBmcmVzaCUyMGFpciUyMGluJTIwbmF0dXJlfGVufDB8fHx8MTc5NjU0NTkwMnww&ixlib=rb-4.1.0&q=85",
+      "recommended_usage": "Health Insights page feature card or personal respiratory advisory section"
+    },
+    {
+      "category": "scientific_lab",
+      "description": "Clinical environmental scientist examining atmospheric fluid samples",
+      "url": "https://images.unsplash.com/photo-1674049406125-ab5832a1599d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTN8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBkb2N0b3IlMjBzY2llbnRpc3QlMjBsYWJvcmF0b3J5fGVufDB8fHx8MTc5NjU0NTkwMnww&ixlib=rb-4.1.0&q=85",
+      "recommended_usage": "AI Health Assistant & Clinical Air Toxicology knowledge base showcase"
+    }
+  ],
+  "navigation_structure": {
+    "brand_name": "VayuHealth",
+    "tagline": "Environmental Health Intelligence",
+    "landing_nav": [
+      { "label": "Features", "href": "#features" },
+      { "label": "Live Forecasts", "href": "#forecast" },
+      { "label": "Indian Cities", "href": "#cities" },
+      { "label": "Clinical Insights", "href": "#insights" },
+      { "label": "Pricing", "href": "#pricing" }
+    ],
+    "app_sidebar_links": [
+      { "name": "Overview", "id": "overview", "icon": "LayoutDashboard", "path": "/dashboard" },
+      { "name": "Air Quality", "id": "air-quality", "icon": "Wind", "path": "/dashboard/air-quality" },
+      { "name": "72h Forecast", "id": "forecast", "icon": "CalendarClock", "path": "/dashboard/forecast" },
+      { "name": "Health Insights", "id": "health-insights", "icon": "HeartPulse", "path": "/dashboard/health-insights" },
+      { "name": "Interactive AQI Map", "id": "aqi-map", "icon": "MapPin", "path": "/dashboard/map" },
+      { "name": "AI Assistant", "id": "ai-assistant", "icon": "Bot", "path": "/dashboard/ai-assistant" },
+      { "name": "Alerts & Triggers", "id": "alerts", "icon": "BellRing", "path": "/dashboard/alerts" },
+      { "name": "Profile", "id": "profile", "icon": "User", "path": "/dashboard/profile" },
+      { "name": "Settings", "id": "settings", "icon": "Settings", "path": "/dashboard/settings" }
+    ]
+  },
+  "key_components": [
+    {
+      "name": "AqiCircularGauge",
+      "description": "Visual semi-circular / circular gauge displaying current AQI score with color transitions, risk category badge, and safe benchmark comparison."
+    },
+    {
+      "name": "PollutantMetricCards",
+      "description": "Cards for PM2.5, PM10, NO2, SO2, CO, and O3 with WHO vs NAAQS standards threshold comparison, micro trend arrows, and safe levels."
+    },
+    {
+      "name": "CitySelectorDropdown",
+      "description": "Quick switcher supporting New Delhi (NCR), Mumbai, Bengaluru, Kolkata, Chennai, Hyderabad, Pune, Ahmedabad, plus international hubs like Singapore and London."
+    },
+    {
+      "name": "PrecautionsMatrix",
+      "description": "Actionable advisories grouped into vulnerable cohorts: Children & Elderly, Athletes/Outdoor Joggers, Asthmatics/Respiratory, and General Public (N95 mask advice, HEPA air purifiers, window ventilation timers)."
+    },
+    {
+      "name": "ForecastTimeline72h",
+      "description": "Interactive 72-hour hourly forecast timeline slider and area chart displaying expected dips and spikes in air pollution, rain cleansing effects, and wind dispersal."
+    },
+    {
+      "name": "InteractiveAqiMap",
+      "description": "Clean map interface with city station pins, color-coded rings based on AQI severity, tooltip inspection, and filterable pollutants."
+    },
+    {
+      "name": "AiHealthChatWidget",
+      "description": "Conversational assistant 'VayuBot' providing personalized respiratory health recommendations, outdoor activity risk ratings, and symptom tracking."
+    },
+    {
+      "name": "AlertsManager",
+      "description": "User custom thresholds (e.g. alert me when PM2.5 exceeds 60 µg/m³ or AQI crosses 150) with simulated WhatsApp/SMS/Email trigger toggles."
+    }
+  ],
+  "accessibility_and_testing": {
+    "test_id_convention": "kebab-case data-testid on every interactive button, select, tab, metric card, and notification item",
+    "contrast_standard": "Meets APCA and WCAG AA standard. Dark forest-green text (#0e2019) on white/mint backgrounds provides a 12:1+ ratio.",
+    "keyboard_nav": "Full tab indices, focus rings with emerald-500, accessible modals and dialogs."
+  },
+  "instructions_to_main_agent": [
+    "Build the complete application with high attention to visual craft, whitespace, and polish using React and Tailwind CSS.",
+    "Implement both the public landing page with modern hero section, demo sign-in/up flows, and the comprehensive authenticated SaaS dashboard.",
+    "Ensure every page requested in the prompt is fully operational: Landing, Login, Register, Dashboard Overview, Air Quality deep dive, 72h Forecast, Health Insights, Interactive AQI Map, AI Health Assistant chat, Alerts, Profile, and Settings.",
+    "Use Lucide-react icons exclusively, never generic emojis for indicators.",
+    "Always display a clear label: 'Realistic Demonstration Data – Simulation for Operational Testing' on header and analytics views so users know it is simulated data.",
+    "Support easy switching between Indian metropolises (Delhi, Mumbai, Bengaluru, Chennai, etc.) with instantly updating realistic metrics.",
+    "Include responsive sidebar navigation that collapses gracefully on mobile devices.",
+    "Add data-testid attributes to all buttons, links, inputs, and card elements."
+  ]
+}

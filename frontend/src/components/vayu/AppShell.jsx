@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { UserButton } from "@clerk/react";
+import { BellRing, Bot, CalendarClock, HeartPulse, LayoutDashboard, MapPin, Menu, Settings, User, Wind } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Logo, DemoBadge } from "@/components/vayu/brand";
+import { AppProvider, useVayu } from "@/context/AppContext";
+import { getBand } from "@/data/aqi";
+
+export const NAV = [
+  { name: "Overview", path: "/dashboard", icon: LayoutDashboard, end: true, id: "overview" },
+  { name: "Air Quality", path: "/dashboard/air-quality", icon: Wind, id: "air-quality" },
+  { name: "Forecast", path: "/dashboard/forecast", icon: CalendarClock, id: "forecast" },
+  { name: "Health Insights", path: "/dashboard/health-insights", icon: HeartPulse, id: "health-insights" },
+  { name: "AQI Map", path: "/dashboard/map", icon: MapPin, id: "aqi-map" },
+  { name: "AI Assistant", path: "/dashboard/ai-assistant", icon: Bot, id: "ai-assistant" },
+  { name: "Alerts", path: "/dashboard/alerts", icon: BellRing, id: "alerts" },
+  { name: "Profile", path: "/dashboard/profile", icon: User, id: "profile" },
+  { name: "Settings", path: "/dashboard/settings", icon: Settings, id: "settings" },
+];
+
+const NavList = ({ onNavigate }) => (
+  <nav className="flex flex-col gap-1" aria-label="Main">
+    {NAV.map(({ name, path, icon: Icon, end, id }) => (
+      <NavLink
+        key={id}
+        to={path}
+        end={end}
+        onClick={onNavigate}
+        data-testid={`nav-${id}`}
+        className={({ isActive }) =>
+          `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${isActive ? "bg-emerald-800 text-white shadow-sm" : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-900"}`
+        }
+      >
+        <Icon className="h-[18px] w-[18px]" />
+        {name}
+      </NavLink>
+    ))}
+  </nav>
+);
+
+const SidebarBody = ({ onNavigate }) => {
+  const { current, city } = useVayu();
+  const b = getBand(current.aqi);
+  return (
+    <div className="flex h-full flex-col justify-between gap-6 p-5">
+      <div className="space-y-8">
+        <Logo to="/" />
+        <NavList onNavigate={onNavigate} />
+      </div>
+      <div className="space-y-4">
+        <div className="rounded-2xl p-4" style={{ background: b.bg, border: `1px solid ${b.border}` }}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: b.text }}>{city.name} now</p>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-display text-3xl font-extrabold text-emerald-950">{current.aqi}</span>
+            <span className="text-sm font-semibold" style={{ color: b.text }}>{b.label}</span>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500">Demonstration data</p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-[#e5eee9] p-2.5">
+          <UserButton />
+          <p className="text-xs text-slate-500">Account</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const Shell = () => {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const fullBleed = pathname.endsWith("/ai-assistant");
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#f6faf7]">
+      <aside data-testid="sidebar" className="hidden w-64 shrink-0 border-r border-[#e3ece7] bg-white lg:block">
+        <SidebarBody />
+      </aside>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="w-72 bg-white p-0" data-testid="mobile-sidebar">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">Main navigation menu</SheetDescription>
+          <SidebarBody onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#e3ece7] bg-white/80 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button data-testid="mobile-menu-button" aria-label="Open navigation" onClick={() => setOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-[#e3ece7] text-emerald-900 lg:hidden">
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="lg:hidden"><Logo to="/dashboard" /></div>
+            <p className="hidden text-xs text-slate-500 lg:block">Realistic demonstration data · simulation for product preview, not a live feed</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <DemoBadge />
+          </div>
+        </header>
+        <main data-testid="main-content" className={`min-h-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-y-auto"}`}>
+          <div className={fullBleed ? "h-full" : "mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8"}>
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default function AppShell() {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  );
+}
