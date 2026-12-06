@@ -33,30 +33,54 @@ def parse_address(d: dict) -> dict:
     }
 
 
+async def _nominatim(url: str, params: dict):
+    async with _lock:
+        wait = 1.1 - (time.time() - _last[0])
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _last[0] = time.time()
+        try:
+            async with httpx.AsyncClient(timeout=8, headers={"User-Agent": UA}) as c:
+                r = await c.get(url, params={"format": "jsonv2", "addressdetails": 1, "accept-language": "en", **params})
+            r.raise_for_status()
+            return r.json()
+        except Exception:
+            raise HTTPException(502, "Place lookup is unavailable right now")
+
+
+async def reverse_place(lat: float, lng: float) -> dict:
+    key = (round(lat, 3), round(lng, 3))
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < TTL:
+        return hit[1]
+    data = await _nominatim(NOMINATIM, {"lat": lat, "lon": lng, "zoom": 16})
+    if data.get("error"):
+        raise HTTPException(404, "No place found for these coordinates")
+    out = {"lat": lat, "lng": lng, **parse_address(data)}
+    _cache[key] = (time.time(), out)
+    return out
+
+
+def place_label(p: dict) -> str:
+    parts = [x for x in (p.get("locality"), p.get("city"), p.get("state")) if x]
+    return ", ".join(dict.fromkeys(parts)) or (p.get("display_name") or "")[:80]
+
+
 def build_router(require_user) -> APIRouter:
     router = APIRouter(prefix="/api/geo")
 
     @router.get("/reverse")
     async def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180), user=Depends(require_user)):
-        key = (round(lat, 3), round(lng, 3))
+        return await reverse_place(lat, lng)
+
+    @router.get("/search")
+    async def search(q: str = Query(..., min_length=3, max_length=120), user=Depends(require_user)):
+        key = ("q", q.strip().lower())
         hit = _cache.get(key)
-        if hit and time.time() - hit[0] < TTL:
+        if hit and time.time() - hit[0] < 3600:
             return hit[1]
-        async with _lock:
-            wait = 1.1 - (time.time() - _last[0])
-            if wait > 0:
-                await asyncio.sleep(wait)
-            _last[0] = time.time()
-            try:
-                async with httpx.AsyncClient(timeout=8, headers={"User-Agent": UA}) as c:
-                    r = await c.get(NOMINATIM, params={"lat": lat, "lon": lng, "format": "jsonv2", "zoom": 16, "addressdetails": 1, "accept-language": "en"})
-                r.raise_for_status()
-                data = r.json()
-            except Exception:
-                raise HTTPException(502, "Reverse geocoding is unavailable right now")
-        if data.get("error"):
-            raise HTTPException(404, "No place found for these coordinates")
-        out = {"lat": lat, "lng": lng, **parse_address(data)}
+        data = await _nominatim("https://nominatim.openstreetmap.org/search", {"q": q.strip(), "limit": 5})
+        out = {"results": [{"lat": float(d["lat"]), "lng": float(d["lon"]), **parse_address(d), "label": place_label(parse_address(d))} for d in data if d.get("lat")]}
         _cache[key] = (time.time(), out)
         return out
 

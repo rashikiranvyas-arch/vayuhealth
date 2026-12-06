@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
 import cpcb
+import official
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +265,14 @@ async def best_station_near(db, lat: float, lng: float, radius_km: float = NEARE
         r["distance_km"] = round(haversine_km(lat, lng, r["lat"], r["lng"]), 1)
     usable = [r for r in usable if r["distance_km"] <= radius_km]
     usable.sort(key=lambda r: (r["aqi"] is None, r["distance_km"]))
-    return usable[0] if usable else None
+    try:
+        off = (await official.official_in_bbox((lat - d, lng - d, lat + d, lng + d)))["stations"]
+    except Exception:
+        off = []
+    for r in off:
+        r["distance_km"] = round(haversine_km(lat, lng, r["lat"], r["lng"]), 1)
+    off = sorted([r for r in off if r["status"] == "ok" and r["aqi"] is not None and r["distance_km"] <= radius_km], key=lambda r: r["distance_km"])
+    return off[0] if off else (usable[0] if usable else None)
 
 
 async def poll_loop(db):
@@ -287,17 +295,28 @@ def build_router(require_user, db) -> APIRouter:
         if not (-90 <= south < north <= 90 and -180 <= west < east <= 180) or north - south > MAX_SPAN_DEG or east - west > MAX_SPAN_DEG * 1.6:
             raise HTTPException(status_code=422, detail="Invalid or too large viewport; zoom in")
         bbox = (math.floor(south * 10) / 10, math.floor(west * 10) / 10, math.ceil(north * 10) / 10, math.ceil(east * 10) / 10)
-        if not os.environ.get("WAQI_API_TOKEN", "").strip():
-            return {"status": "not_configured", "bbox": bbox, "stations": [], "counts": {}}
+        waqi_on = bool(os.environ.get("WAQI_API_TOKEN", "").strip())
+        off = {"status": "not_configured", "stations": []}
         try:
-            readings = await stations_in_bbox(db, bbox)
+            off = await official.official_in_bbox(bbox)
         except Exception as exc:
-            logger.warning("viewport failed: %r", exc)
-            return {"status": "error", "bbox": bbox, "stations": [], "counts": {}}
+            logger.warning("official viewport failed: %s", type(exc).__name__)
+            off = {"status": "error", "stations": []}
+        if not waqi_on and off["status"] != "ok":
+            return {"status": "not_configured", "bbox": bbox, "stations": [], "counts": {}, "official": off["status"]}
+        readings: list[dict] = []
+        if waqi_on:
+            try:
+                readings = await stations_in_bbox(db, bbox)
+            except Exception as exc:
+                logger.warning("viewport failed: %r", exc)
+                if off["status"] != "ok":
+                    return {"status": "error", "bbox": bbox, "stations": [], "counts": {}, "official": off["status"]}
+        readings = official.merge_with_waqi(off["stations"], readings, haversine_km)
         counts: dict[str, int] = {}
         for r in readings:
             counts[r["status"]] = counts.get(r["status"], 0) + 1
-        return {"status": "ok", "bbox": bbox, "fetched_at": datetime.now(timezone.utc).isoformat(), "stations": readings, "counts": counts,
+        return {"status": "ok", "bbox": bbox, "fetched_at": datetime.now(timezone.utc).isoformat(), "stations": readings, "counts": counts, "official": off["status"],
                 "note": "Station concentrations are derived from WAQI sub-indices of provider data; CPCB AQI is computed by VayuHealth."}
 
     return router

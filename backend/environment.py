@@ -128,7 +128,7 @@ def make_summary(hours: list[dict], station: Optional[dict], air_raw: Optional[d
     cur = hours[current_index(hours)] if hours else None
     if station and station.get("aqi") is not None:
         return {"aqi": station["aqi"], "category": station["aqi_category"], "source": "station", "kind": "observed", "provider": station["provider"],
-                "station": station["name"], "timestamp": station["observed_at"], "standard": "CPCB NAQI (24h/8h averages)", "dominant": station["dominant"]}
+                "station": station["name"], "via": station.get("source_via", "WAQI relay"), "timestamp": station["observed_at"], "standard": "CPCB NAQI (24h/8h averages)", "dominant": station["dominant"]}
     if cur and cur.get("aqi") is not None:
         return {"aqi": cur["aqi"], "category": cur["aqi_category"], "source": "model", "kind": "modelled", "provider": "Open-Meteo (CAMS atmospheric model)",
                 "station": None, "timestamp": datetime.fromtimestamp(cur["ts"] / 1000, timezone.utc).isoformat(), "standard": "CPCB NAQI method on modelled 24h/8h averages (not official)",

@@ -16,6 +16,7 @@ import Assistant from "@/pages/Assistant";
 import Alerts from "@/pages/Alerts";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
+import Commute from "@/pages/Commute";
 
 const Protected = () => {
   const { user, loading } = useAuth();
@@ -42,6 +43,7 @@ function App() {
             <Route path="forecast" element={<Forecast />} />
             <Route path="health-insights" element={<HealthInsights />} />
             <Route path="map" element={<AqiMap />} />
+            <Route path="commute" element={<Commute />} />
             <Route path="ai-assistant" element={<Assistant />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="profile" element={<Profile />} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { Circle, CircleMarker, MapContainer, Marker, Rectangle, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Polygon, Rectangle, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { AlertTriangle, Crosshair, Layers, MapPin, Radio } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -10,7 +10,7 @@ import { DemoNotice, AqiBadge } from "@/components/vayu/brand";
 import { useVayu } from "@/context/AppContext";
 import { AQI_BANDS, LIMITS, getBand } from "@/data/aqi";
 import { CITIES } from "@/data/cities";
-import { LOCALITIES, distanceKm, inBox } from "@/data/localities";
+import { LOCALITIES, distanceKm, inLocality } from "@/data/localities";
 import { fetchModelGrid, fetchStations } from "@/lib/live";
 
 const GREY = "#9ca3af";
@@ -21,7 +21,7 @@ const CELL = 0.2;
 const stationLook = (s) => {
   if (s.status === "not_loaded") return { color: GREY, label: "Details not loaded (zoom in)", dashed: false };
   if (s.status === "stale" || s.status === "no_data" || s.status === "invalid") return { color: GREY, label: "Data unavailable", dashed: false };
-  if (s.aqi != null) return { color: getBand(s.aqi).color, label: `AQI ${s.aqi} (official method)`, dashed: false };
+  if (s.aqi != null) return { color: getBand(s.aqi).color, label: s.official ? `AQI ${s.aqi} (CPCB official feed)` : `AQI ${s.aqi} (official method)`, dashed: false };
   if (s.aqi_provisional != null) return { color: getBand(s.aqi_provisional).color, label: `Provisional ${s.aqi_provisional}`, dashed: true };
   return { color: GREY, label: "No index computable", dashed: false };
 };
@@ -97,7 +97,7 @@ const StationDetail = ({ s }) => {
     <div data-testid="station-detail" className="space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div><p className="font-display text-base font-bold text-emerald-950">{s.name.split(",").slice(0, 2).join(",")}</p><p className="text-xs text-slate-500">{s.lat.toFixed(4)}, {s.lng.toFixed(4)}</p></div>
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">Observed</span>
+        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">{s.official ? "Official feed" : "Observed"}</span>
       </div>
       <div className="rounded-xl border p-3" style={{ borderColor: look.color }}>
         <p className="text-sm font-semibold" style={{ color: look.color === GREY ? "#475569" : getBand(s.aqi ?? s.aqi_provisional ?? 0).text }} data-testid="station-aqi-label">{look.label}</p>
@@ -109,16 +109,17 @@ const StationDetail = ({ s }) => {
         <Field k="Delivered via" v={s.source_via} />
         <Field k="Observed at" v={s.observed_at ? new Date(s.observed_at).toLocaleString() : "—"} />
         <Field k="Age" v={s.age_minutes != null ? `${s.age_minutes} min` : "—"} />
-        <Field k="AQI standard" v="CPCB NAQI" />
-        <Field k="Hourly data collected" v={`${s.hours_collected}/24 h`} />
+        <Field k="AQI standard" v={s.standard} />
+        {!s.official && <Field k="Hourly data collected" v={`${s.hours_collected}/24 h`} />}
       </dl>
-      {s.latest && (
+      {(s.latest || s.averages) && (
         <div className="grid grid-cols-3 gap-1.5 text-center">
-          {Object.entries(s.latest).filter(([, v]) => v != null).map(([k, v]) => (
+          {Object.entries(s.latest || s.averages).filter(([, v]) => v != null && LIMITS[k]).map(([k, v]) => (
             <div key={k} className="rounded-lg bg-emerald-50 p-1.5"><p className="text-[10px] uppercase text-slate-500">{LIMITS[k].name}</p><p className="text-sm font-bold text-emerald-950">{v}</p></div>
           ))}
         </div>
       )}
+      {s.official && <p className="text-[10px] leading-snug text-slate-500">Pollutant values are the averages published by CPCB through data.gov.in (µg/m³; CO mg/m³). The AQI is computed by VayuHealth with the CPCB method.</p>}
       {s.latest && <p className="text-[10px] leading-snug text-slate-500">Latest-hour concentrations are derived from the provider's sub-indices relayed by WAQI (µg/m³; CO mg/m³).</p>}
       {s.warnings.map((w) => (
         <p key={w} data-testid="station-warning" className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-900"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{w}</p>
@@ -170,7 +171,7 @@ export default function AqiMap() {
   const stations = useMemo(() => (stationRes.stations || []).map((s) => ({ ...s, dist: distanceKm(centre.lat, centre.lng, s.lat, s.lng) })), [stationRes, centre]);
   const valid = stations.filter((s) => s.status === "ok" || s.status === "conflict");
   const nearest = [...valid].sort((a, b) => a.dist - b.dist).slice(0, 3);
-  const inside = locality ? stations.filter((s) => inBox(s.lat, s.lng, locality.bbox)) : [];
+  const inside = locality ? stations.filter((s) => inLocality(locality, s.lat, s.lng)) : [];
   const insideValid = inside.filter((s) => s.status === "ok" || s.status === "conflict");
   const cell = useMemo(() => (grid.cells || []).reduce((best, c) => (!best || distanceKm(centre.lat, centre.lng, c.lat, c.lng) < distanceKm(centre.lat, centre.lng, best.lat, best.lng) ? c : best), null), [grid, centre]);
   const unavailable = (stationRes.counts?.stale || 0) + (stationRes.counts?.no_data || 0) + (stationRes.counts?.invalid || 0) + (stationRes.counts?.not_loaded || 0);
@@ -206,7 +207,9 @@ export default function AqiMap() {
                   <Tooltip sticky><div className="text-xs"><b>Modelled · {c.category}</b><br />AQI {c.aqi} (CPCB method, model 24h avg)<br />PM2.5 {c.pm25} · PM10 {c.pm10}<br />Open-Meteo CAMS, 0.4° grid<br />Valid {new Date(c.valid_time).toLocaleString()}</div></Tooltip>
                 </Rectangle>
               ))}
-              {locality && <Rectangle bounds={[[locality.bbox[0], locality.bbox[1]], [locality.bbox[2], locality.bbox[3]]]} pathOptions={{ color: "#104c3a", weight: 2, dashArray: "6 5", fillOpacity: 0 }} />}
+              {locality && (locality.boundary
+                ? <Polygon positions={locality.boundary.positions} pathOptions={{ color: "#104c3a", weight: 2, dashArray: "6 5", fillColor: "#104c3a", fillOpacity: 0.05 }} />
+                : <Rectangle bounds={[[locality.bbox[0], locality.bbox[1]], [locality.bbox[2], locality.bbox[3]]]} pathOptions={{ color: "#104c3a", weight: 2, dashArray: "6 5", fillOpacity: 0 }} />)}
               {here && <Circle center={[here.lat, here.lng]} radius={Math.min(Math.max(here.accuracy || 0, 50), 5000)} pathOptions={{ color: "#2563eb", weight: 1, fillColor: "#2563eb", fillOpacity: 0.1 }} />}
               {here && <Marker position={[here.lat, here.lng]} icon={userIcon} zIndexOffset={1000}><Tooltip direction="top" offset={[0, -10]} opacity={1}>You are here{here.accuracy ? ` (±${here.accuracy} m)` : ""}</Tooltip></Marker>}
               {showStations && <StationLayer stations={stations} zoom={view?.zoom ?? 10} selected={selected} onSelect={setSelected} />}
@@ -224,6 +227,9 @@ export default function AqiMap() {
             {showStations && stationRes.status === "not_configured" && <p>Station feed is not configured.</p>}
             {showStations && stationRes.status === "error" && <p className="text-amber-800">Station data unavailable right now. No values are invented.</p>}
             {showStations && stationRes.status === "ok" && <p data-testid="station-counts">{stations.length} stations in view: {valid.length} with fresh data{unavailable ? `, ${unavailable} unavailable (stale, no data or invalid)` : ""}{stationRes.counts?.conflict ? `, ${stationRes.counts.conflict} with conflicting readings` : ""}. Fresh means updated within 3 hours.</p>}
+            {showStations && stationRes.official === "not_configured" && <p data-testid="official-feed-status">Official CPCB feed (data.gov.in) is not connected; station data comes from the WAQI relay.</p>}
+            {showStations && stationRes.official === "error" && <p data-testid="official-feed-status" className="text-amber-800">Official CPCB feed (data.gov.in) is unavailable right now; showing WAQI-relayed station data only.</p>}
+            {showStations && stationRes.official === "ok" && <p data-testid="official-feed-status">Official CPCB feed (data.gov.in) connected: official stations are listed first and replace WAQI duplicates within 500 m.</p>}
             {showHeat && grid.status === "zoom" && <p>Zoom in to load the model heatmap (limited to small areas at its real 0.4° resolution).</p>}
             {showHeat && grid.status === "error" && <p className="text-amber-800">Model data unavailable right now.</p>}
             {showHeat && grid.status === "ok" && <p>Heatmap: {grid.cells.length} Open-Meteo CAMS model cells (0.4° ≈ 44 km). It shows regional model estimates, not neighbourhood measurements.</p>}
@@ -234,7 +240,8 @@ export default function AqiMap() {
           <div className="vh-card p-5" data-testid="locality-panel">
             <p className="vh-eyebrow">{locality ? locality.name : city.name}</p>
             <h3 className="mb-3 font-display text-lg font-bold text-emerald-950">Nearest stations</h3>
-            {locality && <p className="mb-2 text-xs text-slate-600" data-testid="locality-inside">{insideValid.length ? `${insideValid.length} station(s) with fresh data inside the approximate locality boundary.` : "No station with fresh data inside the approximate locality boundary."}</p>}
+            {locality && <p className="mb-2 text-xs text-slate-600" data-testid="locality-inside">{insideValid.length ? `${insideValid.length} station(s) with fresh data inside the locality boundary.` : "No station with fresh data inside the locality boundary."}</p>}
+            {locality && <p className="mb-2 text-[11px] leading-snug text-slate-500" data-testid="locality-boundary-source">{locality.boundary ? `Boundary: OpenStreetMap shape (${locality.boundary.osm}) for "${locality.boundary.match.split(",").slice(0, 2).join(",").trim()}". Community-mapped, not an official ward boundary.` : "Boundary: approximate box (no matching OpenStreetMap boundary found)."}</p>}
             {nearest.length === 0 && <p className="text-sm text-slate-500" data-testid="nearest-empty">{stationRes.status === "ok" ? "Data unavailable: no station with fresh data in this view." : "Zoom in to find nearby stations."}</p>}
             <div className="space-y-1.5">
               {nearest.map((s) => {

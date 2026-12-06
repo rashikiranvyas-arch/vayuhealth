@@ -29,6 +29,7 @@ from auth_utils import (  # noqa: E402
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
 from environment import build_router as build_environment_router  # noqa: E402
 import geo  # noqa: E402
+import places  # noqa: E402
 import stations  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
@@ -48,6 +49,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=3 * 24 * 3600),
     ],
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
+    "saved_places": [IndexModel([("user_id", ASCENDING), ("kind", ASCENDING)], name="user_kind", unique=True)],
 }
 
 
@@ -241,7 +243,7 @@ async def delete_account(body: DeleteAccountIn, response: Response, ctx: dict = 
     doc = await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 1})
     if not doc or not await verify_password(body.password, doc["password_hash"]):
         raise HTTPException(status_code=403, detail="Incorrect password")
-    for coll in ("chat_messages", "user_preferences", "user_profiles"):
+    for coll in ("chat_messages", "user_preferences", "user_profiles", "saved_places"):
         await db[coll].delete_many({"user_id": uid})  # explicit user-confirmed account deletion, own data only
     await db.users.delete_one({"id": uid})
     clear_session_cookie(response)
@@ -312,6 +314,7 @@ app.include_router(api_router)
 app.include_router(build_environment_router(require_user, db))
 app.include_router(stations.build_router(require_user, db))
 app.include_router(geo.build_router(require_user))
+app.include_router(places.build_router(require_user, db))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

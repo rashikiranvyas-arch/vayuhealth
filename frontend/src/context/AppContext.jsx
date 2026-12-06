@@ -36,7 +36,7 @@ const describe = (status, live) => {
     ? ` Nearest station: ${st.name} (${st.distance_km} km, ${st.provider || "provider unknown"} via WAQI, observed ${timeLabel(st.observed_at)}); its latest-hour PM2.5 is shown.${st.aqi == null ? ` Official station AQI unavailable (${st.hours_collected}/24 h collected).` : ""}`
     : d?.status?.station === "no_station" ? " No station with fresh data within 25 km." : "";
   if (sum?.source === "station") {
-    return { mode: "live", badge: "Live · station AQI", notice: `Observed CPCB-standard AQI computed from ${sum.station} (${sum.provider}, via WAQI), observed ${timeLabel(sum.timestamp)}.${stNote} Weather and forecast: Open-Meteo.`, line: "Observed station AQI · CPCB method" };
+    return { mode: "live", badge: "Live · station AQI", notice: `Observed CPCB-standard AQI computed from ${sum.station} (${sum.provider}, via ${sum.via || "WAQI relay"}), observed ${timeLabel(sum.timestamp)}.${stNote} Weather and forecast: Open-Meteo.`, line: "Observed station AQI · CPCB method" };
   }
   if (live?.hasAir && live?.hasWeather) {
     return { mode: "live", badge: "Live · model data", notice: `AQI is MODELLED: CPCB method applied to Open-Meteo CAMS model 24h/8h averages (grid ≈ ${d.model?.resolution_deg}° / ~44 km), valid ${timeLabel(sum?.timestamp)}. Not an official or station reading.${stNote}`, line: "Modelled AQI (CPCB method) · Open-Meteo" };
