@@ -1,0 +1,42 @@
+{
+  "summary": "Full backend + frontend E2E of VayuHealth. Backend 12/12 pytest pass (auth guard 401s, profile GET/PUT roundtrip + validation, real Claude SSE stream + history). Frontend: landing, Clerk sign-in/up, protected redirect, ticket sign-in, Overview cards/tabs, city selector (19 cities, persists across pages), all 9 sidebar links, Air Quality, Forecast, Health Insights, AQI Map, AI Assistant (suggestion, stream, reload persistence, clear), Alerts save/reload, Profile save -> 'Personalised to your profile', Settings F unit + default city, mobile 375px drawer & no horizontal overflow. Found + FIXED a critical infinite GET /api/profile loop (53 requests in 5s idle) caused by useApi returning a new object every render. Remaining HIGH issue: AQI map basemap tiles show 'API KEY REQUIRED' watermark (CARTO).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/assistant/chat", "issue": "User message is inserted before LLM call; if the LLM fails, an orphan user message remains in history with no assistant reply (also gets fed into next prompt's history)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AqiMap TileLayer", "issue": "CARTO basemap (https://{s}.basemaps.cartocdn.com/light_all/...) now returns tiles watermarked 'API KEY REQUIRED / carto.com/basemaps/apikey' - map background is unusable (no geography visible), markers float on blank watermark tiles. Swap to a keyless tile provider, e.g. https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png (attribution OSM) or another free light basemap.", "selector": "[data-testid='aqi-map-card'] img.leaflet-tile", "priority": "HIGH"},
+      {"component": "useApi (src/lib/api.js)", "issue": "FIXED BY TESTER: hook returned a fresh object each render, so AppContext useEffect([api]) refetched /api/profile in an infinite loop (~10 req/s), Profile/Alerts/Settings forms would be reset by setP(profile) on every refetch, and Assistant history effect would keep refetching. Wrapped return in useMemo([request, streamChat]); verified 0 idle requests afterwards.", "selector": "n/a", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AQI Map", "issues": ["'Ranked by AQI' list shows PM2.5/PM10 values when those layers are active but remains sorted by AQI, so numbers look out of order; either sort by the active metric or relabel."]},
+      {"screen": "Overview PM cards (desktop 1920 and mobile 375)", "issues": ["Exceedance badge ('1.6x limit' / 'Within limit') wraps to 2 lines and NAAQS/WHO footer text wraps awkwardly in the narrow 2-column PM cards."]},
+      {"screen": "AI Assistant mobile", "issues": ["Textarea placeholder wraps to a second hidden line (clipped 'your health...'); DEMO DATA badge in header wraps onto 2 lines - consider hiding it on mobile (already in top bar)."]},
+      {"screen": "AI Assistant", "issues": ["Markdown bullets ('- ') and headings render as plain text lines; only **bold** is parsed."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_vayu_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Replace CARTO tile URL in /app/frontend/src/pages/AqiMap.jsx (line 53) with a keyless provider - tiles currently show 'API KEY REQUIRED' watermark",
+    "Keep the useMemo fix in /app/frontend/src/lib/api.js (do not revert) - it stops an infinite /api/profile request loop",
+    "Optional: only persist the user chat message after a successful LLM reply (or store both together)",
+    "Optional: tidy PM card badge wrapping, mobile chat placeholder, map list sort-by-active-metric"
+  ],
+  "critical_code_review_comments": [
+    "Any hook returning an object/functions used as effect deps must be memoized (fixed for useApi).",
+    "Selected city is stored in localStorage 'vh_city' (per browser, not per user); the saved Settings default_city only applies when no localStorage value exists, so on a shared browser a different user inherits the previous user's city.",
+    "saveProfile sets state optimistically and does not revert on API failure - UI can show unsaved values after an error toast.",
+    "profile.home_city and settings.default_city are two overlapping concepts; home_city is effectively unused except as a fallback."
+  ],
+  "updated_files": ["/app/frontend/src/lib/api.js", "/app/backend/tests/test_vayu_api.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "95% (all flows work; map basemap tiles broken)"},
+  "seed_data_creation": "None. Test user vayu+clerk_test@example.com profile was modified during tests and restored to original values via PUT /api/profile; its chat history was cleared (only test messages).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use python3 /app/tests/mk_ticket.py for TICKET (one-time, open /sign-in?__clerk_ticket=...) and JWT. Run backend tests with: cd /app/backend && python -m pytest tests/test_vayu_api.py (pytest.ini uses xdist). All pages verified working; recheck AQI map tiles after main agent swaps tile provider.",
+  "rca of the issue": "Infinite profile fetch: src/lib/api.js useApi() returned `{ get, put, del, streamChat }` literal each render -> AppContext useEffect(..., [api]) re-ran every render -> setProfile(newObj) -> re-render -> loop. Reproduced: 53 GET /api/profile in 5s idle on /dashboard. Mitigation: useMemo around the returned object. Map: CARTO basemaps require an API key now, tiles render a watermark."
+}

@@ -50,7 +50,7 @@ export default function AqiMap() {
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="vh-card relative z-0 overflow-hidden p-2 lg:col-span-8" data-testid="aqi-map-card">
           <MapContainer center={[22.5, 79]} zoom={5} minZoom={2} scrollWheelZoom style={{ height: 520, width: "100%" }} key={region}>
-            <TileLayer attribution='&copy; OpenStreetMap &copy; CARTO' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
+            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <FlyTo city={city} />
             {list.map(({ c, cur }) => (
               <CircleMarker

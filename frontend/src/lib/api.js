@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useAuth } from "@clerk/react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -52,5 +52,8 @@ export const useApi = () => {
     [getToken],
   );
 
-  return { get: (p) => request("GET", p), put: (p, b) => request("PUT", p, b), del: (p) => request("DELETE", p), streamChat };
+  return useMemo(
+    () => ({ get: (p) => request("GET", p), put: (p, b) => request("PUT", p, b), del: (p) => request("DELETE", p), streamChat }),
+    [request, streamChat],
+  );
 };
