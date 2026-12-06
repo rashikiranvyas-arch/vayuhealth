@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend-only Playwright testing of three changes: (A) city-name matching for the nearby alert, (B) ErrorBoundary safe screen, (C) sample labels on alerts. All scenarios passed and no page errors were seen. A: Connaught Place ('New Delhi') was forced to AQI 40 Good by patching summary.source=station via page.route. Moving to Nehru Place ('Delhi') at a live AQI of 336 Very Poor gave NO 'worse' toast or bell item, because cityKey matched. D'Souza Layout, Bengaluru (77 Satisfactory) -> Mumbai (187 Moderate) gave the toast and bell item 'Air is worse in Mumbai than in Bengaluru'. B: when GET /api/me/profile returned the JSON string \"oops\", /dashboard/profile showed error-fallback ('We couldn't show this page') and the sidebar and bell stayed visible. Clicking nav-air-quality recovered the page. Going back to profile crashed again while the bad data was still in context, which is expected. error-reload-button reloaded the page and Profile rendered normally. A shell-level crash (/api/environment/location returning hours:[null,5]) was caught by the top-level boundary. The sidebar was gone in that case, as expected, and the reload button recovered. The dashboard, health-insights and settings pages survived the bad profile, and the overview, air-quality and forecast pages survived hours:[{ts:'x'}]. C: with location aborted (mode=demo), alert-item-now and alert-item-fc showed 'Sample:' titles, the alert-sample-badge-<id> badges and the '(Based on demonstration data, not a live reading.)' suffix. There was no badge on the tip item. Toasts were prefixed 'Sample:' and bell items had notification-sample-badge. In live mode none of these labels appeared. Regression: UI login, location banner (denied state with Try again), Alerts slider save (persisted as 120 via GET /api/me/preferences) and the AQI Map (leaflet renders) all passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [
+    "Optional (NotificationContext.jsx lines 31-35): sample alerts use the same seen-key (a.key) as live alerts. If demo data shows an alert first, a later live alert in the same city and band is treated as already seen and is not pushed. Consider adding the sample flag to the key, e.g. `${a.key}:${sample?'s':'l'}`.",
+    "Optional (App.js line 34): the top-level ErrorBoundary has no resetKey, so a shell-level crash can only be recovered by reload. Browser back/forward will not recover it. This is acceptable, but passing location.pathname as the key would also allow recovery by navigation.",
+    "Optional (Alerts.jsx line 21): sample = mode !== 'live' is also true while mode === 'loading', so alerts briefly show the 'Sample' label before live data arrives. This is arguably correct, because placeholder values are shown during loading."
+  ],
+  "critical_code_review_comments": [
+    "cityKey normaliser (AppContext.jsx lines 50-54) works for New Delhi/Delhi and Bangalore/Bengaluru. A geocoded city like 'Bengaluru Urban' or 'South Delhi' would not normalise; the suffix regex only strips city/district/municipal corporation.",
+    "The ErrorBoundary logs to the console only. Consider adding error reporting."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "seed_data_creation": "Registered these TEST users (password Secret123): test_t7a_48863, test_t7c_21739, test_t7b_86287, test_t7b2_*, test_t7r_*, test_t7_2235 (all @example.com). They were not deleted because there is no delete endpoint. No temporary code edits were made.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To force a page-level crash, route GET /api/me/profile to body '\"oops\"' and open /dashboard/profile. To force a shell-level crash, route /api/environment/location to {hours:[null,5],summary:null}. To force a worse band, patch summary.source='station' and summary.aqi on the previous location's response. Demo mode: abort **/api/environment/location**."
+}

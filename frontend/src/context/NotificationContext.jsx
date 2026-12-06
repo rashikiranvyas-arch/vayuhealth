@@ -28,7 +28,7 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => {
     if (dataStatus.mode === "loading" || !profileReady) return;
     const sample = dataStatus.mode !== "live";
-    const alerts = buildAlerts({ city, current, forecast, prefs }).map((a) => (sample ? { ...a, title: `Sample: ${a.title}`, body: `${a.body} (Based on demonstration data, not a live reading.)` } : a));
+    const alerts = buildAlerts({ city, current, forecast, prefs }).map((a) => (sample ? { ...a, key: `${a.key}:sample`, title: `Sample: ${a.title}`, body: `${a.body} (Based on demonstration data, not a live reading.)` } : a));
     const cityChanged = lastCity.current !== null && lastCity.current !== city.id;
     lastCity.current = city.id;
     const fresh = alerts.filter((a) => cityChanged || !seen.current.has(a.key));
