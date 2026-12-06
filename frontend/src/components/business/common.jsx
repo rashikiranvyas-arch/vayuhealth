@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Database, Loader2, LocateFixed, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, API_BASE } from "@/lib/api";
 import { getBand } from "@/data/aqi";
 
 export const fmtINR = (paise) => `₹${Math.round((paise || 0) / 100).toLocaleString("en-IN")}`;
@@ -154,7 +154,7 @@ export const LocationPicker = ({ value, onChange, testId = "location-picker" }) 
 };
 
 export const downloadFile = async (path, fallbackName) => {
-  const res = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api${path}`, { credentials: "same-origin" });
+  const res = await fetch(`${API_BASE}${path}`, { credentials: "same-origin" });
   if (!res.ok) {
     let msg = "Download failed";
     try { msg = (await res.json()).detail || msg; } catch { /* ignore */ }

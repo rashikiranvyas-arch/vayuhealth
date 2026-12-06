@@ -1,4 +1,12 @@
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+// The session cookie is first-party only. If the app is opened on another host that serves this same app
+// (e.g. the preview panel's alternate domain or a custom domain), call /api on the current origin;
+// the ingress routes /api to this backend on every host, so the cookie is always sent.
+const configured = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
+const onConfiguredOrigin = () => {
+  try { return !!configured && new URL(configured).origin === window.location.origin; } catch { return false; }
+};
+export const API_BASE = onConfiguredOrigin() ? `${configured}/api` : "/api";
+const API = API_BASE;
 
 export class ApiError extends Error {
   constructor(message, status) {

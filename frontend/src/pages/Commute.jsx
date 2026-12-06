@@ -199,7 +199,7 @@ export default function Commute() {
               <p className="vh-eyebrow">12 h back · 24 h ahead</p>
               <h3 className="mb-3 font-display text-lg font-bold text-emerald-950">AQI over time (CPCB method, modelled)</h3>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 200 }}>
                   <LineChart data={chart} margin={{ left: -10, right: 8, top: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5eee9" />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={5} />

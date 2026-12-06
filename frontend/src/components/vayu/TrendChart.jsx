@@ -17,7 +17,7 @@ const Tip = ({ active, payload, label, unit }) => {
 
 export const TrendChart = ({ data, series, height = 260, unit, refLine, xKey = "label", interval = "preserveEnd", testId }) => (
   <div data-testid={testId} style={{ height }} className="w-full">
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 200 }}>
       <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
         <defs>
           {series.map((s) => (

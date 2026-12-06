@@ -88,7 +88,7 @@ const BestTime = ({ rows, pts, route, tz }) => {
         {route.duration_min && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{route.distance_km} km · about {route.duration_min} min by road</span>}
       </div>
       <div className="mt-4 h-52" data-testid="best-time-chart">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 200 }}>
           <BarChart data={rows.map((r) => ({ ...r, label: new Date(r.ts).toLocaleTimeString([], { hour: "numeric", timeZone: tz }) }))} margin={{ left: -10, right: 6, top: 6 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5eee9" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} interval={2} />
