@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { CircleMarker, MapContainer, Marker, Rectangle, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Rectangle, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { AlertTriangle, Layers, MapPin, Radio } from "lucide-react";
+import { AlertTriangle, Crosshair, Layers, MapPin, Radio } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/vayu/CitySelect";
@@ -50,6 +50,8 @@ const FlyTo = ({ target }) => {
   }, [target, map]);
   return null;
 };
+
+const userIcon = L.divIcon({ html: `<div data-testid="user-location-marker" style="width:22px;height:22px;border-radius:999px;background:#2563eb;border:4px solid #fff;box-shadow:0 0 0 3px rgba(37,99,235,.35),0 2px 8px rgba(0,0,0,.4)"></div>`, className: "", iconSize: [22, 22], iconAnchor: [11, 11] });
 
 const clusterIcon = (n) => L.divIcon({ html: `<div style="background:#104c3a;color:#fff;border:3px solid #fff;border-radius:999px;width:34px;height:34px;display:grid;place-items:center;font:700 12px 'DM Sans',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)">${n}</div>`, className: "", iconSize: [34, 34] });
 
@@ -126,8 +128,10 @@ const StationDetail = ({ s }) => {
 };
 
 export default function AqiMap() {
-  const { city, setCityId, cityNow } = useVayu();
-  const localities = LOCALITIES[city.id] || [];
+  const { city, setCityId, cityNow, location } = useVayu();
+  const localities = LOCALITIES[city.isGps ? city.nearId : city.id] || [];
+  const here = city.isGps && !city.previous && location.place ? location.place : null;
+  const [recentre, setRecentre] = useState(0);
   const [localityId, setLocalityId] = useState("city");
   const [showStations, setShowStations] = useState(true);
   const [showHeat, setShowHeat] = useState(true);
@@ -137,7 +141,7 @@ export default function AqiMap() {
   const [selected, setSelected] = useState(null);
 
   const locality = localities.find((l) => l.id === localityId);
-  const target = useMemo(() => (locality ? { bbox: locality.bbox } : { lat: city.lat, lng: city.lng, zoom: 10 }), [locality, city]);
+  const target = useMemo(() => (locality ? { bbox: locality.bbox } : { lat: city.lat, lng: city.lng, zoom: city.isGps ? 12 : 10, seq: recentre }), [locality, city, recentre]);
   useEffect(() => { setLocalityId("city"); setSelected(null); }, [city.id]);
 
   const onView = useCallback((v) => setView(v), []);
@@ -203,8 +207,11 @@ export default function AqiMap() {
                 </Rectangle>
               ))}
               {locality && <Rectangle bounds={[[locality.bbox[0], locality.bbox[1]], [locality.bbox[2], locality.bbox[3]]]} pathOptions={{ color: "#104c3a", weight: 2, dashArray: "6 5", fillOpacity: 0 }} />}
+              {here && <Circle center={[here.lat, here.lng]} radius={Math.min(Math.max(here.accuracy || 0, 50), 5000)} pathOptions={{ color: "#2563eb", weight: 1, fillColor: "#2563eb", fillOpacity: 0.1 }} />}
+              {here && <Marker position={[here.lat, here.lng]} icon={userIcon} zIndexOffset={1000}><Tooltip direction="top" offset={[0, -10]} opacity={1}>You are here{here.accuracy ? ` (±${here.accuracy} m)` : ""}</Tooltip></Marker>}
               {showStations && <StationLayer stations={stations} zoom={view?.zoom ?? 10} selected={selected} onSelect={setSelected} />}
             </MapContainer>
+            {city.isGps && <button type="button" data-testid="map-recentre-button" onClick={() => { setLocalityId("city"); setRecentre((n) => n + 1); }} className="absolute right-5 top-5 z-[500] flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-emerald-900 shadow-md hover:bg-emerald-50"><Crosshair className="h-3.5 w-3.5" />Centre on me</button>}
             <div className="absolute bottom-5 left-5 z-[500] hidden rounded-xl border border-emerald-100 bg-white/90 p-3 text-[11px] text-slate-600 shadow-md backdrop-blur sm:block" data-testid="map-legend">
               {AQI_BANDS.map((b) => <div key={b.key} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: b.color }} />{b.label}</div>)}
               <div className="mt-1 flex items-center gap-2 border-t pt-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GREY }} />Data unavailable</div>

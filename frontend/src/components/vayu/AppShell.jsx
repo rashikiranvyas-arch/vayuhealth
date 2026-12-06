@@ -7,6 +7,7 @@ import { NotificationProvider } from "@/context/NotificationContext";
 import { NotificationBell } from "@/components/vayu/NotificationBell";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Logo, DemoBadge } from "@/components/vayu/brand";
+import { LocationBanner } from "@/components/vayu/LocationBanner";
 import { AppProvider, useVayu } from "@/context/AppContext";
 import { getBand } from "@/data/aqi";
 
@@ -116,6 +117,7 @@ const Shell = () => {
             <NotificationBell />
           </div>
         </header>
+        <LocationBanner />
         <main data-testid="main-content" className={`min-h-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-y-auto"}`}>
           <div className={fullBleed ? "h-full" : "mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8"}>
             <Outlet />

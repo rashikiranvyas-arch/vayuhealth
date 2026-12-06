@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { fetchHistory, fetchLocationData, fetchOverview } from "@/lib/live";
 import { CITIES, DEFAULT_CITY_ID, getCity } from "@/data/cities";
+import { distanceKm } from "@/data/localities";
+import { useGeolocation } from "@/lib/useGeolocation";
 import { applyStation, buildDaily, buildLive, computeAqi, getDailySeries, getCurrent, getForecast72, getHistory24, getRisk } from "@/data/aqi";
 
 const DEFAULT_PROFILE = {
@@ -25,6 +27,7 @@ const REFRESH_MS = 15 * 60 * 1000;
 const timeLabel = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
 const describe = (status, live) => {
+  if (status === "locating") return { mode: "loading", badge: "Detecting location", notice: "Detecting your location… placeholder demonstration values are shown until it is found.", line: "Detecting your location…" };
   if (status === "loading") return { mode: "loading", badge: "Loading live data", notice: "Loading live environmental data. Demonstration values are shown until it arrives.", line: "Loading live environmental data…" };
   const d = live?.data;
   const sum = d?.summary;
@@ -44,6 +47,20 @@ const describe = (status, live) => {
   return { mode: "demo", badge: "Demo data", notice: "Live data providers are unavailable right now. Values shown are realistic demonstration data, not live readings.", line: "Live providers unavailable · showing demonstration data" };
 };
 
+const slug = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+const gpsCity = (pl, previous) => {
+  const near = CITIES.reduce((b, c) => (distanceKm(pl.lat, pl.lng, c.lat, c.lng) < distanceKm(pl.lat, pl.lng, b.lat, b.lng) ? c : b), CITIES[0]);
+  const nearKm = distanceKm(pl.lat, pl.lng, near.lat, near.lng);
+  const name = pl.locality && pl.city ? `${pl.locality}, ${pl.city}` : pl.city || pl.locality || `${pl.lat.toFixed(2)}°, ${pl.lng.toFixed(2)}°`;
+  return {
+    ...near, id: `gps:${slug(name)}`, name, region: pl.state || pl.country || "", country: pl.country_code || "", lat: pl.lat, lng: pl.lng,
+    nearId: nearKm <= 50 ? near.id : null, isGps: true, previous, shortName: pl.city || pl.locality || name,
+  };
+};
+
+const LOCATING = { ...CITIES[0], id: "locating", name: "Detecting your location…", region: "", locating: true };
+
 const Ctx = createContext(null);
 export const useVayu = () => useContext(Ctx);
 
@@ -55,6 +72,7 @@ export const AppProvider = ({ children }) => {
   const [liveState, setLiveState] = useState({ status: "loading", data: null, cityId: null });
   const [historyState, setHistoryState] = useState({ cityId: null, days: [] });
   const [overview, setOverview] = useState(null);
+  const geo = useGeolocation();
 
   useEffect(() => {
     let alive = true;
@@ -70,10 +88,13 @@ export const AppProvider = ({ children }) => {
     return () => { alive = false; };
   }, []);
 
+  const { disable: geoDisable } = geo;
   const setCityId = useCallback((id) => {
+    if (String(id).startsWith("gps:")) return;
     localStorage.setItem("vh_city", id);
     setCityIdState(id);
-  }, []);
+    geoDisable();
+  }, [geoDisable]);
 
   const saveProfile = useCallback(
     async (next, message = "Saved") => {
@@ -102,9 +123,20 @@ export const AppProvider = ({ children }) => {
     [setUser],
   );
 
-  const city = getCity(cityId || DEFAULT_CITY_ID);
+  const placeKey = geo.place ? `${geo.place.lat},${geo.place.lng},${geo.place.locality},${geo.place.city}` : "";
+  const lastKey = geo.last ? `${geo.last.lat},${geo.last.lng}` : "";
+  const city = useMemo(() => {
+    if (geo.mode === "auto") {
+      if (geo.place) return gpsCity(geo.place, false);
+      if (["idle", "requesting"].includes(geo.status) || (geo.status === "active" && !geo.place)) return LOCATING;
+      if (geo.last) return gpsCity({ ...geo.last.place, lat: geo.last.lat, lng: geo.last.lng }, true);
+    }
+    return getCity(cityId || DEFAULT_CITY_ID);
+  }, [geo.mode, geo.status, placeKey, lastKey, cityId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const source = city.locating ? "locating" : city.previous ? "previous" : city.isGps ? "gps" : "manual";
 
   useEffect(() => {
+    if (city.locating) return undefined;
     let alive = true;
     setLiveState((prev) => (prev.cityId === city.id ? prev : { status: "loading", data: null, cityId: city.id }));
     fetchLocationData(city)
@@ -114,6 +146,7 @@ export const AppProvider = ({ children }) => {
   }, [city]);
 
   useEffect(() => {
+    if (city.locating) return undefined;
     const id = setInterval(() => {
       fetchLocationData(city, true)
         .then((data) => setLiveState({ status: "ready", data, cityId: city.id }))
@@ -123,6 +156,7 @@ export const AppProvider = ({ children }) => {
   }, [city]);
 
   useEffect(() => {
+    if (city.locating) return undefined;
     let alive = true;
     fetchHistory(city)
       .then((r) => alive && setHistoryState({ cityId: city.id, days: r.status === "ok" ? r.days : [] }))
@@ -145,7 +179,7 @@ export const AppProvider = ({ children }) => {
     const station = ls.data?.station?.latest ? ls.data.station : null;
     if (usable && station) current = applyStation(current, station);
     if (usable && ls.data?.summary?.source === "station") current = { ...current, aqi: ls.data.summary.aqi };
-    const dataStatus = describe(ls.status, usable ? { ...usable, data: ls.data } : null);
+    const dataStatus = describe(city.locating ? "locating" : ls.status, usable ? { ...usable, data: ls.data } : null);
     const cityNow = (c) => {
       const o = overview?.[c.id];
       if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: o.aqi, live: true, source: o.source, kind: o.kind, provider: o.provider, timestamp: o.timestamp };
@@ -159,8 +193,9 @@ export const AppProvider = ({ children }) => {
       forecast: usable && usable.forecast.length >= 24 ? usable.forecast : getForecast72(city),
       risk: getRisk(current.aqi, profile),
       dataStatus, station, cityNow, overviewLive: !!overview,
+      location: { source, mode: geo.mode, status: geo.status, place: geo.place, last: geo.last, accuracy: geo.place?.accuracy, enable: geo.enable, disable: geo.disable, homeCity: getCity(cityId || DEFAULT_CITY_ID) },
     };
-  }, [city, liveState, historyState, overview, setCityId, profile, profileReady, saveProfile, user]);
+  }, [city, source, geo.mode, geo.status, geo.place, geo.last, geo.enable, geo.disable, cityId, liveState, historyState, overview, setCityId, profile, profileReady, saveProfile, user]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

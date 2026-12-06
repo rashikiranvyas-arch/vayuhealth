@@ -28,6 +28,7 @@ from auth_utils import (  # noqa: E402
 )
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
 from environment import build_router as build_environment_router  # noqa: E402
+import geo  # noqa: E402
 import stations  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
@@ -310,6 +311,7 @@ async def chat(body: ChatIn, ctx: dict = Depends(require_user)):
 app.include_router(api_router)
 app.include_router(build_environment_router(require_user, db))
 app.include_router(stations.build_router(require_user, db))
+app.include_router(geo.build_router(require_user))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,

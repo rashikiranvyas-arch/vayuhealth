@@ -1,18 +1,22 @@
-import { MapPin } from "lucide-react";
+import { MapPin, Navigation } from "lucide-react";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { groupedCities } from "@/data/cities";
 import { useVayu } from "@/context/AppContext";
 
 export const CitySelect = ({ className = "" }) => {
-  const { cityId, setCityId } = useVayu();
+  const { cityId, city, setCityId, location } = useVayu();
   const groups = groupedCities();
+  const here = city.isGps;
+  const onChange = (v) => (v === "__gps__" ? location.enable() : setCityId(v));
   return (
-    <Select value={cityId} onValueChange={setCityId}>
+    <Select value={cityId} onValueChange={onChange}>
       <SelectTrigger data-testid="city-selector" aria-label="Select location" className={`h-11 w-full rounded-xl border-emerald-200 bg-white font-medium text-emerald-950 shadow-sm sm:w-[230px] ${className}`}>
         <MapPin className="mr-1 h-4 w-4 text-emerald-600" />
         <SelectValue placeholder="Select location" />
       </SelectTrigger>
       <SelectContent className="max-h-80">
+        {here && <SelectItem value={city.id} data-testid="city-option-gps"><Navigation className="mr-1 inline h-3 w-3 text-emerald-600" />{city.previous ? "Previously detected" : "My location"}: {city.name}</SelectItem>}
+        {!here && !city.locating && <SelectItem value="__gps__" data-testid="city-option-use-gps"><Navigation className="mr-1 inline h-3 w-3 text-emerald-600" />Use my current location</SelectItem>}
         {Object.entries(groups).map(([g, list]) => (
           <SelectGroup key={g}>
             <SelectLabel className="font-mono text-[10px] uppercase tracking-wider text-emerald-700">{g}</SelectLabel>
