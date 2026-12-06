@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner";
 import { useVayu } from "@/context/AppContext";
 import { buildAlerts } from "@/data/alerts";
+import { getBand } from "@/data/aqi";
 
 const Ctx = createContext(null);
 export const useNotifications = () => useContext(Ctx);

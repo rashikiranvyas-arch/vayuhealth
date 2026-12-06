@@ -1,0 +1,28 @@
+{
+  "summary": "Tested the Nearby Alerts feature with Playwright, using real geolocation permissions and ctx.set_geolocation with no page reloads, and real live data. The live bands were different, so no mocking was needed: Bengaluru 96 (Satisfactory), Chennai 134 (Moderate), Mumbai 241 (Poor), Delhi 341 (Very Poor), Kolkata 340 (Very Poor). CRITICAL BUG FOUND AND FIXED: NotificationContext.jsx line 40 called getBand(), but getBand was never imported. On the first worse move (Bengaluru -> Mumbai) this threw 'ReferenceError: getBand is not defined' inside a useEffect. The whole React tree unmounted and the page went blank. The webpack build did not flag it. I added `import { getBand } from \"@/data/aqi\";` and retested. After the fix, every scenario passed. (1) Bengaluru -> Mumbai: a warning toast 'Air is worse in Mumbai than in Bengaluru' appeared within about 2s, and a bell item was added with body 'AQI 241 (Poor) vs 96 (Satisfactory) at your previous location...' and the 'live data' tag. (2) Bengaluru -> Delhi: the item 'Air is worse in New Delhi than in Bengaluru' was added. (3) Mumbai -> Bengaluru (better band): no item. (4) Same city (D'Souza Layout -> Koramangala, Bengaluru): no item. (5) Manual city-selector choice of Delhi from GPS Bengaluru: no item. A GPS move while in manual mode was ignored. Re-enabling 'Use my location' at the Mumbai position: no item, because the previous place was cleared. (6) Previous place had demo data (Mumbai's environment/location aborted via page.route), then a live move to Delhi: no item. (7) Push off (preferences notifications.channels.push=false): no toast, but the bell item was still added. Push was restored afterwards. Regression: other forecast and threshold alerts still fill the bell. The location banner gps/manual states, Stop tracking, Use my location and the Alerts page work. There were no page errors after the fix.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NotificationContext.jsx line 40 (worse calc)", "issue": "getBand was used but not imported. A ReferenceError on any worse-band move crashed the entire app (blank screen). FIXED by the testing agent by adding the import from @/data/aqi.", "selector": "n/a", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the getBand import added at NotificationContext.jsx line 5. Consider enabling the no-undef ESLint rule so this kind of error fails the build.",
+    "Optional: city comparison uses the reverse-geocoded city string (prev.name !== city.shortName). Raisina Hill resolves to 'New Delhi' and Nehru Place to 'Delhi', so these count as different cities. A worse band between those two would trigger a 'worse in Delhi than in New Delhi' notice. Consider normalising names or comparing nearId/distance.",
+    "Optional: add an error boundary around the dashboard so that a runtime error in one context does not blank the whole app."
+  ],
+  "critical_code_review_comments": [
+    "NotificationContext.jsx line 40: getBand was not imported (fixed).",
+    "NotificationContext.jsx line 39: lastPlace is updated on every live re-render, including the 15-minute refresh. That is fine. However, if the previous city's live data arrives after a failed fetch (the cache is deleted on error, so the city is re-fetched when the city object is recomputed), the previous place becomes live with its real value. That is correct behaviour, not a bug.",
+    "The 'previous' location (city.previous) exclusion was verified at code level only (line 39). The timeout/unavailable fallback was not driven end to end in this run."
+  ],
+  "updated_files": ["/app/frontend/src/context/NotificationContext.jsx"],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "100% of scenarios after the fix (0% before: the app crashed on the first worse move)"},
+  "seed_data_creation": "Registered one user, TEST_nearby_27160@example.com / Secret123 (stored lowercase). It was not deleted because there is no delete-account endpoint. Its push preference was restored to true.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use browser.new_context(permissions=['geolocation'], geolocation=...), log in with ctx.request.post('/api/auth/login'), then use ctx.set_geolocation to move. Toasts last 9s, so poll for [data-sonner-toast] within about 5s of the move. Bell: notification-bell -> notification-item. Demo mode: page.route abort on **/api/environment/location?lat=<lat>**. Badge mode: [data-testid=demo-data-badge] data-mode."
+}
