@@ -101,3 +101,59 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "VayuHealth: add B2B Healthcare Business Network (nearby verified care for users + premium healthcare dashboard) and Corporate Industrial Air Quality Intelligence (workplaces, shift exposure, forecasts, alerts, reports), with subscription system (doctor / clinic-hospital / corporate; monthly + annual; launch price first 3 months; Razorpay or Cashfree; admin verification + manual activation). Preserve all existing features."
+
+backend:
+  - task: "Business org/facility/workplace CRUD, admin verification & grants, subscriptions (billing.py, business.py)"
+    implemented: true
+    working: "NA"
+    file: "backend/business.py, backend/billing.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented; curl smoke tested; 14 unit tests in tests/test_business_unit.py pass"
+  - task: "Healthcare insights, workplace insights, alerts, CSV reports (analytics.py)"
+    implemented: true
+    working: "NA"
+    file: "backend/analytics.py, backend/business.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Open-Meteo CAMS series + stations; demand indicator relative only"
+  - task: "Nearby care API (care.py) OSM Overpass + verified listings + anonymous counters"
+    implemented: true
+    working: "NA"
+    file: "backend/care.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "first uncached query may take ~20s (Overpass mirror fallback), cached 24h in Mongo"
+frontend:
+  - task: "For Business page (onboarding, healthcare dashboard, corporate dashboard, billing), Nearby Care page, Admin page, bell alerts, Overview high-AQI callout"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/pages/Business.jsx, NearbyCare.jsx, Admin.jsx, components/business/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Screenshots verified manually"
+test_plan:
+  current_focus: ["all business tasks above"]
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+agent_communication:
+  - agent: "main"
+    message: "Payments keys (Razorpay/Cashfree) NOT configured: checkout must return 503 with friendly message; activation via admin grant. WAQI token not configured in this environment -> station data shows not_configured (expected)."

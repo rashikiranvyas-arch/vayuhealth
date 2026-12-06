@@ -41,7 +41,7 @@ const RiskCard = ({ risk, aqi }) => {
 };
 
 export default function Overview() {
-  const { city, current, history24, forecast, profile, risk, user, getDaily } = useVayu();
+  const { city, current, history24, forecast, profile, risk, user, getDaily, dataStatus } = useVayu();
   const [range, setRange] = useState("24h");
   const unit = profile.settings.temp_unit;
   const band = getBand(current.aqi);
@@ -54,6 +54,12 @@ export default function Overview() {
     <div>
       <PageHeader eyebrow={`${city.name}, ${city.region}`} title={`${greeting()}, ${firstName(user, profile)}`} subtitle="Here is your environmental health snapshot for today." />
       <DemoNotice className="mb-6" />
+      {dataStatus?.mode === "live" && current.aqi >= 301 && (
+        <div data-testid="overview-care-callout" className="vh-rise mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-red-900"><b>{getBand(current.aqi).label} air near you (AQI {current.aqi}).</b> Limit outdoor exposure. High AQI alone does not mean you need hospital care; if you have breathing difficulty or chest pain, see nearby clinics and hospitals.</p>
+          <Link to="/dashboard/care" data-testid="overview-care-link" className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">Nearby care <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div data-testid="aqi-card" className="vh-card vh-rise relative overflow-hidden p-6 lg:col-span-5">

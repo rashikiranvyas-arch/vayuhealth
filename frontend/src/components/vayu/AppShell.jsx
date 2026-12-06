@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Bot, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Route as RouteIcon, Menu, Settings, User, Wind } from "lucide-react";
+import { Bot, Briefcase, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Route as RouteIcon, Menu, Settings, ShieldCheck, Stethoscope, User, Wind } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { NotificationProvider } from "@/context/NotificationContext";
@@ -19,14 +19,20 @@ export const NAV = [
   { name: "Health Insights", path: "/dashboard/health-insights", icon: HeartPulse, id: "health-insights" },
   { name: "AQI Map", path: "/dashboard/map", icon: MapPin, id: "aqi-map" },
   { name: "Commute Compare", path: "/dashboard/commute", icon: RouteIcon, id: "commute" },
+  { name: "Nearby Care", path: "/dashboard/care", icon: Stethoscope, id: "nearby-care" },
   { name: "AI Assistant", path: "/dashboard/ai-assistant", icon: Bot, id: "ai-assistant" },
+  { name: "For Business", path: "/dashboard/business", icon: Briefcase, id: "business" },
   { name: "Profile", path: "/dashboard/profile", icon: User, id: "profile" },
   { name: "Settings", path: "/dashboard/settings", icon: Settings, id: "settings" },
 ];
 
-const NavList = ({ onNavigate }) => (
+const ADMIN_NAV = { name: "Admin", path: "/dashboard/admin", icon: ShieldCheck, id: "admin" };
+
+const NavList = ({ onNavigate }) => {
+  const { user } = useAuth();
+  return (
   <nav className="flex flex-col gap-1" aria-label="Main">
-    {NAV.map(({ name, path, icon: Icon, end, id }) => (
+    {(user?.is_admin ? [...NAV, ADMIN_NAV] : NAV).map(({ name, path, icon: Icon, end, id }) => (
       <NavLink
         key={id}
         to={path}
@@ -42,7 +48,8 @@ const NavList = ({ onNavigate }) => (
       </NavLink>
     ))}
   </nav>
-);
+  );
+};
 
 const SidebarBody = ({ onNavigate }) => {
   const { current, city, dataStatus } = useVayu();
@@ -56,8 +63,8 @@ const SidebarBody = ({ onNavigate }) => {
     navigate("/sign-in", { replace: true });
   };
   return (
-    <div className="flex h-full flex-col justify-between gap-6 p-5">
-      <div className="space-y-8">
+    <div className="vh-scroll flex h-full flex-col justify-between gap-5 overflow-y-auto p-5">
+      <div className="space-y-6">
         <Logo to="/" />
         <NavList onNavigate={onNavigate} />
       </div>

@@ -1,4 +1,5 @@
-import { Bell, BellOff, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Bell, BellOff, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useNotifications } from "@/context/NotificationContext";
 
@@ -30,6 +31,7 @@ export const NotificationBell = () => {
               {n.source !== "live" && <span data-testid="notification-sample-badge" className="mb-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">Sample alert · demo data</span>}
               <p className="text-sm font-semibold text-emerald-950">{n.title}</p>
               <p className="mt-0.5 text-xs text-slate-600">{n.body}</p>
+              {n.link && <Link to={n.link} data-testid="notification-link" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline">Open <ArrowRight className="h-3 w-3" /></Link>}
               <p className="mt-1.5 text-[10px] uppercase tracking-wider text-slate-400">{new Date(n.ts).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {n.source === "live" ? "live data" : n.source === "partial" ? "partly live" : "demo data"}</p>
             </div>
           ))}

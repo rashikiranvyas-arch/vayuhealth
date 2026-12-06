@@ -28,6 +28,9 @@ from auth_utils import (  # noqa: E402
 )
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
 from environment import build_router as build_environment_router  # noqa: E402
+import billing  # noqa: E402
+import business  # noqa: E402
+import care  # noqa: E402
 import geo  # noqa: E402
 import places  # noqa: E402
 import route  # noqa: E402
@@ -51,6 +54,15 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "saved_places": [IndexModel([("user_id", ASCENDING), ("kind", ASCENDING)], name="user_kind", unique=True)],
+    "organizations": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("owner_id", ASCENDING)], name="owner", unique=True)],
+    "facilities": [IndexModel([("org_id", ASCENDING)], name="org", unique=True), IndexModel([("lat", ASCENDING), ("lng", ASCENDING)], name="geo")],
+    "workplaces": [IndexModel([("org_id", ASCENDING)], name="org")],
+    "subscriptions": [IndexModel([("org_id", ASCENDING), ("period_end", DESCENDING)], name="org_end"),
+                      IndexModel([("order_id", ASCENDING)], name="order", unique=True, partialFilterExpression={"order_id": {"$type": "string"}})],
+    "payment_orders": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("provider", ASCENDING), ("provider_order_id", ASCENDING)], name="provider_order")],
+    "facility_stats": [IndexModel([("facility_id", ASCENDING), ("date", ASCENDING)], name="fac_date", unique=True)],
+    "care_search_stats": [IndexModel([("cell", ASCENDING), ("date", ASCENDING)], name="cell_date", unique=True)],
+    "osm_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
 }
 
 
@@ -111,7 +123,8 @@ async def require_user(request: Request) -> dict:
 
 
 def public_user(u: dict) -> dict:
-    return {"id": u["id"], "full_name": u["full_name"], "email": u["email"], "role": u["role"], "created_at": iso(u["created_at"])}
+    return {"id": u["id"], "full_name": u["full_name"], "email": u["email"], "role": u["role"], "created_at": iso(u["created_at"]),
+            "is_admin": business.is_admin(u["email"])}
 
 
 def default_profile(user_id: str) -> dict:
@@ -246,6 +259,11 @@ async def delete_account(body: DeleteAccountIn, response: Response, ctx: dict = 
         raise HTTPException(status_code=403, detail="Incorrect password")
     for coll in ("chat_messages", "user_preferences", "user_profiles", "saved_places"):
         await db[coll].delete_many({"user_id": uid})  # explicit user-confirmed account deletion, own data only
+    org = await db.organizations.find_one({"owner_id": uid}, {"_id": 0, "id": 1})
+    if org:  # business profile, facility listing and workplaces; payment and subscription records are kept for accounting
+        await db.facilities.delete_many({"org_id": org["id"]})
+        await db.workplaces.delete_many({"org_id": org["id"]})
+        await db.organizations.delete_one({"id": org["id"]})
     await db.users.delete_one({"id": uid})
     clear_session_cookie(response)
     return {"ok": True}
@@ -317,6 +335,11 @@ app.include_router(stations.build_router(require_user, db))
 app.include_router(geo.build_router(require_user))
 app.include_router(places.build_router(require_user, db))
 app.include_router(route.build_router(require_user))
+business_router, admin_router, get_org = business.build_router(require_user, db)
+app.include_router(business_router)
+app.include_router(admin_router)
+app.include_router(billing.build_router(require_user, db, get_org))
+app.include_router(care.build_router(require_user, db))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
