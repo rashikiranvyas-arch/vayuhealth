@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the new 'Your Personal Air Protection' page (/dashboard/protection), done with Playwright at desktop 1920 and mobile 390 using stage3.tester@example.com. All requested flows passed. Live data was a MODELLED estimate from Open-Meteo CAMS (New Delhi AQI 327, Very Poor, main pollutant PM2.5; Bengaluru AQI 70, Satisfactory, O3). While loading, the page correctly shows the 'No live reading' state with only the symptoms card. The asthma personalisation, the on/off toggle (which persists across reload), the Edit in Profile link, switching city, the regression pages and the mobile layout all work. No JS page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Protection page (mobile 390px)", "issues": ["The existing forecast alert toast ('27 forecast hours above your limits...') sits over the lower part of the screen for several seconds and covers the trust note and personalisation card. This was already there before, comes from a global toast and is minor."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: the CDC/NIOSH evidence URL (https://www.cdc.gov/niosh/outdoor-workers/about/wildfire-smoke.html) returned 403 to curl from the container. This is probably bot-blocking, but check the URL in a real browser.",
+    "Optional: the 'Use my health profile' toggle is stored in localStorage (vh_advisory_personal), not per account, so it carries over to other users on a shared device. Think about keying it by user id."
+  ],
+  "critical_code_review_comments": [
+    "Protection.jsx: notices that match trust.note are filtered out. For modelled data the provisional note is the trust note itself, so no separate protection-notice-* appears. The behaviour is fine, just be aware of it.",
+    "The 'No live reading' state flashes during the first load before live data arrives (about 1-5 s). Think about showing a loading state so it is not labelled 'unavailable' while data is still loading.",
+    "Evidence quality, limitation and dates are shown for every card. NIOSH and EPA say 'date not stated on page', which is honest. All links use https, target=_blank and rel='noopener noreferrer'."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. The test account profile had Asthma set temporarily and then restored (asthma unset). localStorage toggle was restored to ON.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Protection page testids: protection-trust-badge, protection-category, protection-dominant, protection-source, protection-updated, protection-groups, protection-personal-toggle, protection-action-<id> (exertion, traffic, timing, ac, mask, purifier, indoor, care-plan, normal, symptoms), evidence-link-<action>-<source>. Profile condition buttons: condition-asthma (aria-pressed), save-profile-button. City options: city-option-<id>, e.g. city-option-bengaluru. Live data is modelled (Open-Meteo) and arrives about 5 s after load. The forced demo/unavailable state was seen only during load and not forced via route mocking."
+}

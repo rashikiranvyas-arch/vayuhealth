@@ -28,3 +28,10 @@ Responsive India-first environmental health web app (white / forest-green / mint
 - P0: add WAQI token to enable station readings
 - P1: real historical 7d/30d data; real alert delivery (email/SMS/WhatsApp); account deletion; per-IP login throttling
 - P2: US EPA AQI display, PWA/push, more countries
+
+## Personal Air Protection (advisory) — implemented
+- Page `/dashboard/protection` ("Air Protection" nav). Rule-based, no AI/paid service: `data/advisory.js` (rules), `data/evidence.js` (sources), `pages/Protection.jsx`, summary exposed from `AppContext`.
+- Inputs: CPCB AQI band, dominant pollutant, observed/modelled/stale (>3 h)/unavailable state, optional Profile conditions/age group (toggle "Use my health profile", per-user localStorage).
+- Sources: MoHFW/NCDC Health Advisory (1 Nov 2025), CDC/NIOSH wildfire-smoke respirator guidance, US EPA Guide to Air Cleaners, WHO ambient air fact sheet (24 Oct 2024). No peer-reviewed trials cited.
+- Tests: 11 Jest unit tests (`yarn test src/data/advisory.test.js`), testing agent iteration_10 (frontend 100%).
+- Known: CDC URL returns 403 to non-browser clients (works in browsers); data.gov.in official feed still unreachable from preview.

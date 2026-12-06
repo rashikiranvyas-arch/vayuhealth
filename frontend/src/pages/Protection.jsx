@@ -36,9 +36,10 @@ const ActionCard = ({ a }) => (
 );
 
 export default function Protection() {
-  const { city, summary, dataStatus, profile } = useVayu();
-  const [usePersonal, setUsePersonal] = useState(() => localStorage.getItem("vh_advisory_personal") !== "off");
-  const toggle = (v) => { setUsePersonal(v); localStorage.setItem("vh_advisory_personal", v ? "on" : "off"); };
+  const { city, summary, dataStatus, profile, user } = useVayu();
+  const key = `vh_advisory_personal_${user?.id || user?.email || "anon"}`;
+  const [usePersonal, setUsePersonal] = useState(() => localStorage.getItem(key) !== "off");
+  const toggle = (v) => { setUsePersonal(v); localStorage.setItem(key, v ? "on" : "off"); };
   const adv = buildAdvisory({ summary, dataStatus, profile, usePersonal });
   const { trust } = adv;
 

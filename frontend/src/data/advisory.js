@@ -9,6 +9,7 @@ const ageHours = (ts, now) => (ts ? (now - new Date(ts).getTime()) / 36e5 : null
 
 export const getTrust = (summary, dataStatus, now = Date.now()) => {
   if (!summary || summary.aqi == null || !["live"].includes(dataStatus?.mode) || !summary.source) {
+    if (dataStatus?.mode === "loading") return { state: "unavailable", label: "Loading live data", note: "Loading the latest air-quality reading for your location. General guidance only until it arrives." };
     return { state: "unavailable", label: "No live reading", note: "A live or modelled reading is not available for your location right now, so AQI-specific actions are withheld. General guidance only." };
   }
   const h = ageHours(summary.timestamp, now);
