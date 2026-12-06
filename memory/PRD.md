@@ -30,3 +30,8 @@ Responsive India-first environmental health web app (white / forest-green / mint
 - P2: US EPA AQI display, PWA/push, more countries
 
 ## Personal Air Protection — REMOVED at user request (page, nav item and data files deleted)
+
+## Evidence-based recommendations in Health Insights (2026-12)
+- Rendered only inside the existing Health Insights "Precautions" card via `components/vayu/EvidenceAdvice.jsx`; rules in `data/advisory.js`, sources in `data/evidence.js`; `summary` exposed from AppContext (no new API calls).
+- Sources: MoHFW/NCDC advisory (1 Nov 2025), CDC/NIOSH, US EPA, WHO (24 Oct 2024). Adapts to CPCB band, dominant pollutant, measured/modelled/stale/unavailable; optional private profile personalisation (per-user toggle).
+- Air Protection page and Alerts page removed (notification bell kept). Tests: 12 Jest unit tests + testing agent iteration_11 (100%).

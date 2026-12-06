@@ -65,11 +65,11 @@ export const buildAdvisory = ({ summary, dataStatus, profile, usePersonal = true
   }
   if (idx >= 3 && kind !== "gas") {
     actions.push(A("mask", "Wear a close-fitted N95/N99 mask if you go out", "Fit it snugly over mouth and nose, replace as instructed, and keep exposure short. Paper masks, cloth and scarves are not effective.", `${where} and ${dom ? `the main pollutant is ${NAMES[dom]}, a particle` : "the main pollutant is not reported, but AQI at this level is usually driven by particles"}. N95-class respirators are designed to reduce particle exposure.`, ["ncdc", "niosh"], { limit: "Masks are optional, mainly help for short exposures, and do not give complete protection.", tag: "Optional" }));
-  } else if (idx < 3 && kind !== "gas") {
+  } else if (idx < 3) {
     actions.push(A("mask-no", "A mask is not routinely needed at this level", "The advisory suggests considering a close-fitted N95/N99 only on poor-to-severe days (AQI above 200).", `${where}, below that threshold.`, ["ncdc"], { limit: "People with lung or heart conditions should follow their doctor's advice on masks." }));
   }
-  if (idx >= 2 && kind === "gas") {
-    actions.push(A("mask-gas", `A mask will not help much against ${NAMES[dom]}`, "N95-type masks filter particles, not gases. Rely on avoiding exposure: stay indoors, stay off busy roads and avoid strenuous activity.", `The main pollutant right now is ${NAMES[dom]}, a gas.`, ["niosh", "ncdc"], { limit: "Gas protection needs specialised respirators; none are recommended here for the public.", tag: "Limitation" }));
+  if (idx >= 3 && kind === "gas") {
+    actions.push(A("mask-gas", `A mask will not help much against ${NAMES[dom]}`, "N95-type masks filter particles, not gases. Rely on avoiding exposure: stay indoors, stay off busy roads and avoid strenuous activity.", `${where}, and the main pollutant is ${NAMES[dom]}, a gas.`, ["niosh", "ncdc"], { limit: "Gas protection needs specialised respirators; none are recommended here for the public.", tag: "Limitation" }));
   }
   if (idx >= 3) {
     actions.push(A("purifier", "Use an air purifier in the room you use most", kind === "gas" ? "A particle (HEPA) purifier does not remove gases, so benefit against this pollutant is limited. Avoid purifiers that generate ozone." : "A HEPA purifier may help on poor-to-severe days. Follow the maker's guidance, replace filters, and avoid purifiers that generate ozone.", `${where}. ${kind === "gas" ? `${NAMES[dom]} is a gas and air cleaners are generally designed for particles or gases.` : "Air cleaners can reduce indoor particles."}`, ["ncdc", "epa"], { limit: "Benefit depends on room size, filter type and condition.", tag: "Optional" }));

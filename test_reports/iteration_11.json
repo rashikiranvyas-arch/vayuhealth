@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of evidence-based AQI advice inside Health Insights > Precautions card. All requested flows pass: existing 6 cards render; sidebar has no Air Protection/Alerts; evidence-advice is nested inside insights-precautions-card with trust badge (Modelled estimate), CPCB category+AQI, dominant pollutant, location+provider+timestamp, trust note, list, disclaimer. Every action card has why/evidence/link/limitation; all links https, target=_blank, rel='noopener noreferrer'; advice-symptoms always present. Severity adaptation verified across 8 cities (Delhi/Kolkata/Anand Vihar Very Poor PM2.5 -> exertion,traffic,timing,ac,mask,purifier,indoor,symptoms; Bengaluru/Chennai/Shillong Satisfactory O3, London/Singapore NO2 -> normal,symptoms; Mumbai Moderate O3 -> normal,mask-gas,indoor,symptoms). Personalisation: enabling Asthma -> advice-groups 'Asthma / respiratory condition' + advice-care-plan; toggle off removes it and persists across reload (localStorage); edit-profile link navigates to /dashboard/profile; profile restored (conditions []). No new API endpoints (only auth/me, me/profile, me/preferences, environment/location|overview|history). Only console errors are 2x 401 from /api/auth/me on the unauthenticated sign-in page (pre-existing). Mobile 390px: scrollWidth 390, no overflow. Regression: /dashboard, map, commute, forecast, air-quality load; /dashboard/alerts and /dashboard/protection redirect to /. advisory.test.js 12/12 pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Health Insights - evidence-advice (Moderate + gas dominant, e.g. Mumbai AQI 155 O3)", "issues": ["Mixed message: advice-normal says 'No special precautions are needed for most people' while advice-mask-gas in the same list says 'stay indoors, stay off busy roads and avoid strenuous activity'. Consider softening mask-gas detail at Moderate, or not showing 'normal' wording at idx 2 when gas-dominant."]}
+    ]
+  },
+  "test_report_links": ["/app/frontend/src/data/advisory.test.js"],
+  "action_items": [
+    "LOW: Resolve contradictory wording between advice-normal and advice-mask-gas at Moderate AQI with gas dominant pollutant.",
+    "LOW (FYI): advice-mask-no is not shown when Good/Satisfactory and dominant is a gas (all live Good/Satisfactory cities right now are O3/NO2 dominant), so the brief's 'Satisfactory/Good shows advice-mask-no' only holds for particle-dominant readings. By design per code; confirm intent.",
+    "LOW (FYI): CDC/NIOSH and EPA evidence links display 'date not stated on page' rather than a date; requirement says org + date."
+  ],
+  "critical_code_review_comments": [
+    "advisory.js: mask-gas action 'why' lacks the AQI/band context that every other action includes.",
+    "EvidenceAdvice toggle state is per-user in localStorage (not synced to account) - fine for privacy, but not cross-device."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Used existing stage3.tester@example.com; asthma condition added then removed (profile restored to conditions []). City selector left on New Delhi.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Live data modelled (Open-Meteo). Delhi ~327 Very Poor PM2.5, Bengaluru ~70 Satisfactory O3, Mumbai ~155 Moderate O3. No particle-dominant Good/Satisfactory city available live to see advice-mask-no in UI (covered by unit tests). Stale/unavailable states not reachable live; covered by unit tests only."
+}

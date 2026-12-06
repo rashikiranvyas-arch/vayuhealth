@@ -17,6 +17,8 @@ test("Moderate AQI: general user keeps normal activity, no N95 advice", () => {
   const a = run(sum({ aqi: 150 }));
   expect(a.band.label).toBe("Moderate");
   expect(ids(a)).toEqual(expect.arrayContaining(["normal", "mask-no", "indoor"]));
+  expect(ids(run(sum({ aqi: 150, dominant: "o3" })))).toEqual(expect.arrayContaining(["normal", "mask-no"]));
+  expect(ids(run(sum({ aqi: 150, dominant: "o3" })))).not.toContain("mask-gas");
   expect(ids(a)).not.toContain("mask");
 });
 test("Moderate AQI with asthma: reduce exercise", () => {
