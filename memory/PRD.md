@@ -35,3 +35,4 @@ Responsive India-first environmental health web app (white / forest-green / mint
 - Rendered only inside the existing Health Insights "Precautions" card via `components/vayu/EvidenceAdvice.jsx`; rules in `data/advisory.js`, sources in `data/evidence.js`; `summary` exposed from AppContext (no new API calls).
 - Sources: MoHFW/NCDC advisory (1 Nov 2025), CDC/NIOSH, US EPA, WHO (24 Oct 2024). Adapts to CPCB band, dominant pollutant, measured/modelled/stale/unavailable; optional private profile personalisation (per-user toggle).
 - Air Protection page and Alerts page removed (notification bell kept). Tests: 12 Jest unit tests + testing agent iteration_11 (100%).
+- Health Insights advice cards made interactive: icon + colour accent per action, "What to do" always visible, "Why & evidence" expands per card, "Expand all / Collapse all" control. No content removed.
