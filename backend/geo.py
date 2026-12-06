@@ -80,7 +80,12 @@ def build_router(require_user) -> APIRouter:
         if hit and time.time() - hit[0] < 3600:
             return hit[1]
         data = await _nominatim("https://nominatim.openstreetmap.org/search", {"q": q.strip(), "limit": 5})
-        out = {"results": [{"lat": float(d["lat"]), "lng": float(d["lon"]), **parse_address(d), "label": place_label(parse_address(d))} for d in data if d.get("lat")]}
+        def label(d):
+            a = parse_address(d)
+            parts = [x for x in (d.get("name") or a.get("locality"), a.get("city"), a.get("state")) if x]
+            return ", ".join(dict.fromkeys(parts)) or place_label(a)
+
+        out = {"results": [{"lat": float(d["lat"]), "lng": float(d["lon"]), **parse_address(d), "label": label(d)} for d in data if d.get("lat")]}
         _cache[key] = (time.time(), out)
         return out
 

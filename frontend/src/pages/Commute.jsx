@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Briefcase, Home, Loader2, LocateFixed, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -130,11 +130,15 @@ export default function Commute() {
 
   useEffect(() => { api.get("/places").then(setPlaces).catch(() => setLoadError(true)); }, []);
 
+  const latest = useRef({});
   const loadKind = useCallback((kind, p) => {
+    const stamp = `${p.lat},${p.lng}`;
+    latest.current[kind] = stamp;
+    setData((x) => ({ ...x, [kind]: null }));
     setState((s) => ({ ...s, [kind]: "loading" }));
     fetchLocationData({ id: `place-${kind}`, lat: p.lat, lng: p.lng })
-      .then((d) => { setData((x) => ({ ...x, [kind]: d })); setState((s) => ({ ...s, [kind]: "ready" })); })
-      .catch(() => setState((s) => ({ ...s, [kind]: "error" })));
+      .then((d) => { if (latest.current[kind] !== stamp) return; setData((x) => ({ ...x, [kind]: d })); setState((s) => ({ ...s, [kind]: "ready" })); })
+      .catch(() => latest.current[kind] === stamp && setState((s) => ({ ...s, [kind]: "error" })));
   }, []);
 
   const key = places ? ["home", "work"].map((k) => (places[k] ? `${places[k].lat},${places[k].lng}` : "")).join("|") : "";
@@ -166,7 +170,7 @@ export default function Commute() {
       const i = nowIndex(hrs);
       hrs.slice(Math.max(0, i - 12), i + 25).forEach((h) => {
         if (h.aqi == null) return;
-        const r = rows.get(h.ts) || { ts: h.ts, label: new Date(h.ts).toLocaleTimeString([], { hour: "numeric" }) };
+        const r = rows.get(h.ts) || { ts: h.ts, label: new Date(h.ts).toLocaleString([], { weekday: "short", hour: "numeric" }) };
         r[k] = h.aqi; rows.set(h.ts, r);
       });
     });
@@ -196,7 +200,7 @@ export default function Commute() {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chart} margin={{ left: -10, right: 8, top: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5eee9" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={3} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={5} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
                     <Line type="monotone" dataKey="home" name="Home" stroke={KINDS.home.color} strokeWidth={2.5} dot={false} connectNulls />

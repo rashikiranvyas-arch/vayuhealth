@@ -95,7 +95,6 @@ def build_reading(st: dict, now: float) -> dict:
     r["aqi"], r["aqi_category"], r["dominant"] = res["aqi"], res["category"], res["dominant"]
     if res["aqi"] is None:
         r["warnings"].append("AQI not computable: fewer than 3 pollutants including PM2.5 or PM10 were published")
-    r["warnings"].append("Pollutant values are CPCB's published averages; the averaging window is as published by CPCB and was not independently verified.")
     return r
 
 

@@ -114,7 +114,7 @@ const StationDetail = ({ s }) => {
       </dl>
       {(s.latest || s.averages) && (
         <div className="grid grid-cols-3 gap-1.5 text-center">
-          {Object.entries(s.latest || s.averages).filter(([, v]) => v != null && LIMITS[k]).map(([k, v]) => (
+          {Object.entries(s.latest || s.averages).filter(([k, v]) => v != null && LIMITS[k]).map(([k, v]) => (
             <div key={k} className="rounded-lg bg-emerald-50 p-1.5"><p className="text-[10px] uppercase text-slate-500">{LIMITS[k].name}</p><p className="text-sm font-bold text-emerald-950">{v}</p></div>
           ))}
         </div>
@@ -241,7 +241,7 @@ export default function AqiMap() {
             <p className="vh-eyebrow">{locality ? locality.name : city.name}</p>
             <h3 className="mb-3 font-display text-lg font-bold text-emerald-950">Nearest stations</h3>
             {locality && <p className="mb-2 text-xs text-slate-600" data-testid="locality-inside">{insideValid.length ? `${insideValid.length} station(s) with fresh data inside the locality boundary.` : "No station with fresh data inside the locality boundary."}</p>}
-            {locality && <p className="mb-2 text-[11px] leading-snug text-slate-500" data-testid="locality-boundary-source">{locality.boundary ? `Boundary: OpenStreetMap shape (${locality.boundary.osm}) for "${locality.boundary.match.split(",").slice(0, 2).join(",").trim()}". Community-mapped, not an official ward boundary.` : "Boundary: approximate box (no matching OpenStreetMap boundary found)."}</p>}
+            {locality && <p className="mb-2 text-[11px] leading-snug text-slate-500" data-testid="locality-boundary-source">{locality.boundary ? `Boundary: OpenStreetMap shape (${locality.boundary.osm}) for "${locality.boundary.match.split(",").slice(0, 2).join(",").trim()}". Community-mapped; it may be a wider administrative area than the neighbourhood name and is not an official ward boundary.` : "Boundary: approximate box (no matching OpenStreetMap boundary found)."}</p>}
             {nearest.length === 0 && <p className="text-sm text-slate-500" data-testid="nearest-empty">{stationRes.status === "ok" ? "Data unavailable: no station with fresh data in this view." : "Zoom in to find nearby stations."}</p>}
             <div className="space-y-1.5">
               {nearest.map((s) => {
