@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BellRing, Bot, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Route as RouteIcon, Menu, Settings, User, Wind } from "lucide-react";
+import { Bot, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Route as RouteIcon, Menu, Settings, User, Wind } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { NotificationProvider } from "@/context/NotificationContext";
@@ -20,7 +20,6 @@ export const NAV = [
   { name: "AQI Map", path: "/dashboard/map", icon: MapPin, id: "aqi-map" },
   { name: "Commute Compare", path: "/dashboard/commute", icon: RouteIcon, id: "commute" },
   { name: "AI Assistant", path: "/dashboard/ai-assistant", icon: Bot, id: "ai-assistant" },
-  { name: "Alerts", path: "/dashboard/alerts", icon: BellRing, id: "alerts" },
   { name: "Profile", path: "/dashboard/profile", icon: User, id: "profile" },
   { name: "Settings", path: "/dashboard/settings", icon: Settings, id: "settings" },
 ];

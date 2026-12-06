@@ -25,7 +25,7 @@ const FEATURES = [
   { icon: HeartPulse, title: "Personal health risk", text: "Risk scores and precautions tuned to age, conditions and activity." },
   { icon: MapPin, title: "Interactive AQI map", text: "Compare Indian cities and international hubs on one map.", span: "md:col-span-2" },
   { icon: Bot, title: "AI health assistant", text: "Ask VayuBot whether it is safe to run, commute or open the windows." },
-  { icon: BellRing, title: "Smart alerts", text: "Set your own AQI and PM2.5 thresholds and delivery channels." },
+  { icon: BellRing, title: "Smart notifications", text: "Get notified in the app when air quality worsens or you move to a more polluted place." },
 ];
 
 const Nav = () => (

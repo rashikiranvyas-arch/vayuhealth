@@ -13,7 +13,6 @@ import Forecast from "@/pages/Forecast";
 import HealthInsights from "@/pages/HealthInsights";
 import AqiMap from "@/pages/AqiMap";
 import Assistant from "@/pages/Assistant";
-import Alerts from "@/pages/Alerts";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Commute from "@/pages/Commute";
@@ -45,7 +44,6 @@ function App() {
             <Route path="map" element={<AqiMap />} />
             <Route path="commute" element={<Commute />} />
             <Route path="ai-assistant" element={<Assistant />} />
-            <Route path="alerts" element={<Alerts />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings" element={<Settings />} />
           </Route>
