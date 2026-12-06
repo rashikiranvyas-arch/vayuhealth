@@ -1,7 +1,7 @@
 import { Cigarette, CheckCircle2, AlertTriangle, XCircle, Clock3, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/vayu/CitySelect";
 import { DemoNotice } from "@/components/vayu/brand";
-import { PrecautionsPanel } from "@/components/vayu/PrecautionsPanel";
+import { EvidenceAdvice } from "@/components/vayu/EvidenceAdvice";
 import { useVayu } from "@/context/AppContext";
 import { bestWindow, getBand, getRisk } from "@/data/aqi";
 import { SYMPTOMS, getActivityGuide } from "@/data/precautions";
@@ -21,7 +21,7 @@ const COHORTS = [
 ];
 
 export default function HealthInsights() {
-  const { city, current, forecast, profile, risk } = useVayu();
+  const { city, current, forecast, profile, risk, summary, dataStatus, user, location } = useVayu();
   const guide = getActivityGuide(current.aqi);
   const win = bestWindow(forecast, 2, 24);
   const cigs = (current.pm25 / 22).toFixed(1);
@@ -110,7 +110,7 @@ export default function HealthInsights() {
       <div className="vh-card mt-6 p-6" data-testid="insights-precautions-card">
         <p className="vh-eyebrow">Precautions</p>
         <h3 className="mb-4 font-display text-lg font-bold text-emerald-950">Protect yourself and your family</h3>
-        <PrecautionsPanel aqi={current.aqi} profile={profile} />
+        <EvidenceAdvice city={city} summary={summary} dataStatus={dataStatus} profile={profile} user={user} location={location} windowText={`${win.start.dayLabel} ${win.start.label} – ${win.end.label}`} />
       </div>
     </div>
   );
