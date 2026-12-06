@@ -27,6 +27,7 @@ export const NotificationBell = () => {
           )}
           {items.map((n) => (
             <div key={n.id} data-testid="notification-item" className={`rounded-xl border p-3 ${LEVEL[n.level] || ""}`}>
+              {n.source !== "live" && <span data-testid="notification-sample-badge" className="mb-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">Sample alert · demo data</span>}
               <p className="text-sm font-semibold text-emerald-950">{n.title}</p>
               <p className="mt-0.5 text-xs text-slate-600">{n.body}</p>
               <p className="mt-1.5 text-[10px] uppercase tracking-wider text-slate-400">{new Date(n.ts).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {n.source === "live" ? "live data" : n.source === "partial" ? "partly live" : "demo data"}</p>

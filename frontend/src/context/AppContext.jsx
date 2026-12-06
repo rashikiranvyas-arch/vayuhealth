@@ -47,6 +47,12 @@ const describe = (status, live) => {
   return { mode: "demo", badge: "Demo data", notice: "Live data providers are unavailable right now. Values shown are realistic demonstration data, not live readings.", line: "Live providers unavailable · showing demonstration data" };
 };
 
+const ALIAS = { bangalore: "bengaluru", bombay: "mumbai", madras: "chennai", calcutta: "kolkata", gurgaon: "gurugram", delhi: "delhi" };
+const cityKey = (t) => {
+  const k = (t || "").toLowerCase().replace(/^(new|greater)\s+/, "").replace(/\s+(city|district|municipal corporation)$/, "").replace(/[^a-z]/g, "");
+  return ALIAS[k] || k;
+};
+
 const slug = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 const gpsCity = (pl, previous) => {
@@ -55,7 +61,7 @@ const gpsCity = (pl, previous) => {
   const name = pl.locality && pl.city ? `${pl.locality}, ${pl.city}` : pl.city || pl.locality || `${pl.lat.toFixed(2)}°, ${pl.lng.toFixed(2)}°`;
   return {
     ...near, id: `gps:${slug(name)}`, name, region: pl.state || pl.country || "", country: pl.country_code || "", lat: pl.lat, lng: pl.lng,
-    nearId: nearKm <= 50 ? near.id : null, isGps: true, previous, shortName: pl.city || pl.locality || name,
+    nearId: nearKm <= 50 ? near.id : null, isGps: true, previous, shortName: pl.city || pl.locality || name, cityKey: cityKey(pl.city || pl.locality || name),
   };
 };
 

@@ -27,7 +27,8 @@ export const NotificationProvider = ({ children }) => {
 
   useEffect(() => {
     if (dataStatus.mode === "loading" || !profileReady) return;
-    const alerts = buildAlerts({ city, current, forecast, prefs });
+    const sample = dataStatus.mode !== "live";
+    const alerts = buildAlerts({ city, current, forecast, prefs }).map((a) => (sample ? { ...a, title: `Sample: ${a.title}`, body: `${a.body} (Based on demonstration data, not a live reading.)` } : a));
     const cityChanged = lastCity.current !== null && lastCity.current !== city.id;
     lastCity.current = city.id;
     const fresh = alerts.filter((a) => cityChanged || !seen.current.has(a.key));
@@ -37,8 +38,8 @@ export const NotificationProvider = ({ children }) => {
 
     const prev = lastPlace.current;
     const liveNow = dataStatus.mode === "live";
-    lastPlace.current = liveNow && city.isGps && !city.previous ? { name: city.shortName, aqi: current.aqi } : null;
-    const worse = cityChanged && prev && lastPlace.current && prev.name !== city.shortName && getBand(current.aqi).max > getBand(prev.aqi).max;
+    lastPlace.current = liveNow && city.isGps && !city.previous ? { name: city.shortName, key: city.cityKey, aqi: current.aqi } : null;
+    const worse = cityChanged && prev && lastPlace.current && prev.key !== city.cityKey && getBand(current.aqi).max > getBand(prev.aqi).max;
     if (worse) {
       const title = `Air is worse in ${city.shortName} than in ${prev.name}`;
       const body = `AQI ${current.aqi} (${getBand(current.aqi).label}) vs ${prev.aqi} (${getBand(prev.aqi).label}) at your previous location. Consider limiting outdoor exposure.`;

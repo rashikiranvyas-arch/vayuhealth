@@ -17,11 +17,12 @@ const CHANNELS = [
 ];
 
 export default function Alerts() {
-  const { city, forecast, current, profile, saveProfile } = useVayu();
+  const { city, forecast, current, profile, saveProfile, dataStatus } = useVayu();
+  const sample = dataStatus.mode !== "live";
   const [a, setA] = useState(profile.alerts);
   useEffect(() => setA(profile.alerts), [profile.alerts]);
 
-  const feed = buildAlerts({ city, current, forecast, prefs: a });
+  const feed = buildAlerts({ city, current, forecast, prefs: a }).map((f) => (sample ? { ...f, sample: true, title: `Sample: ${f.title}`, body: `${f.body} (Based on demonstration data, not a live reading.)` } : f));
   feed.push({ id: "tip", level: "info", title: "Daily digest", body: a.daily_digest ? "A morning summary of AQI, forecast peaks and precautions is scheduled (simulated)." : "Daily digest is switched off.", when: "Today" });
 
   const setCh = (id, v) => setA({ ...a, channels: { ...a.channels, [id]: v } });
@@ -77,6 +78,7 @@ export default function Alerts() {
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-950">{f.level !== "info" && <AlertTriangle className="h-4 w-4 text-amber-600" />}{f.title}</p>
                   <span className="text-[11px] text-slate-500">{f.when}</span>
                 </div>
+                {f.sample && <span data-testid={`alert-sample-badge-${f.id}`} className="mt-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">Sample alert · demo data</span>}
                 <p className="mt-1 text-sm text-slate-600">{f.body}</p>
               </div>
             ))}

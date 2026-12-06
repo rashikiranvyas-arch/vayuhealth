@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import AppShell from "@/components/vayu/AppShell";
+import { ErrorBoundary } from "@/components/vayu/ErrorBoundary";
 import Landing from "@/pages/Landing";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 import Overview from "@/pages/Overview";
@@ -30,6 +31,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ErrorBoundary>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/sign-in" element={<SignInPage />} />
@@ -47,6 +49,7 @@ function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </ErrorBoundary>
         <Toaster richColors position="bottom-right" />
       </AuthProvider>
     </BrowserRouter>
