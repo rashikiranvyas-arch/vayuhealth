@@ -11,7 +11,6 @@ import Overview from "@/pages/Overview";
 import AirQuality from "@/pages/AirQuality";
 import Forecast from "@/pages/Forecast";
 import HealthInsights from "@/pages/HealthInsights";
-import Protection from "@/pages/Protection";
 import AqiMap from "@/pages/AqiMap";
 import Assistant from "@/pages/Assistant";
 import Alerts from "@/pages/Alerts";
@@ -43,7 +42,6 @@ function App() {
             <Route path="air-quality" element={<AirQuality />} />
             <Route path="forecast" element={<Forecast />} />
             <Route path="health-insights" element={<HealthInsights />} />
-            <Route path="protection" element={<Protection />} />
             <Route path="map" element={<AqiMap />} />
             <Route path="commute" element={<Commute />} />
             <Route path="ai-assistant" element={<Assistant />} />

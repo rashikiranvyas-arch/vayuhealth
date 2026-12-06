@@ -198,7 +198,7 @@ export const AppProvider = ({ children }) => {
       history24: usable ? usable.history24 : getHistory24(city),
       forecast: usable && usable.forecast.length >= 24 ? usable.forecast : getForecast72(city),
       risk: getRisk(current.aqi, profile),
-      dataStatus, summary: ls.data?.summary || null, station, cityNow, overviewLive: !!overview,
+      dataStatus, station, cityNow, overviewLive: !!overview,
       location: { source, mode: geo.mode, status: geo.status, place: geo.place, last: geo.last, accuracy: geo.place?.accuracy, enable: geo.enable, disable: geo.disable, homeCity: getCity(cityId || DEFAULT_CITY_ID) },
     };
   }, [city, source, geo.mode, geo.status, geo.place, geo.last, geo.enable, geo.disable, cityId, liveState, historyState, overview, setCityId, profile, profileReady, saveProfile, user]);
