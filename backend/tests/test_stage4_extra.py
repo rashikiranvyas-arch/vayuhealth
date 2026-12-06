@@ -27,20 +27,18 @@ def sess():
     s.delete(f"{API}/me", json={"password": PW})
 
 
-# WAQI: station must be within 40 km, never a far-away station
+# Station must be within 25 km, never a far-away station
 @pytest.mark.parametrize("city", list(CITIES))
-def test_waqi_station_distance(sess, city):
+def test_station_distance(sess, city):
     lat, lng = CITIES[city]
     d = sess.get(f"{API}/environment/location?lat={lat}&lng={lng}").json()
-    w = d["waqi"]
-    assert w["status"] in ("ok", "no_station", "error")
-    if w["status"] == "ok":
-        assert 0 <= w["distance_km"] <= 40
-        assert w["pm25"] is not None or w["pm10"] is not None
-        assert isinstance(w["station"], str)
+    st = d["station"]
+    assert d["status"]["station"] in ("ok", "no_station")
+    if st:
+        assert 0 <= st["distance_km"] <= 25
+        assert st["latest"]["pm25"] is not None or st["latest"]["pm10"] is not None
         if city == "mumbai":
-            assert "delhi" not in w["station"].lower()
-    print(city, w.get("status"), w.get("station"), w.get("distance_km"))
+            assert "delhi" not in st["name"].lower()
     assert d["status"]["air_quality"] == "ok"
 
 

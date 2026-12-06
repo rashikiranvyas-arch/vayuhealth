@@ -28,6 +28,7 @@ from auth_utils import (  # noqa: E402
 )
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
 from environment import build_router as build_environment_router  # noqa: E402
+import stations  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -40,6 +41,11 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "user_profiles": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
     "user_preferences": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "station_observations": [
+        IndexModel([("uid", ASCENDING), ("hour", DESCENDING)], name="uid_hour", unique=True),
+        IndexModel([("lat", ASCENDING), ("lng", ASCENDING)], name="geo"),
+        IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=3 * 24 * 3600),
+    ],
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
 }
 
@@ -302,7 +308,8 @@ async def chat(body: ChatIn, ctx: dict = Depends(require_user)):
 
 
 app.include_router(api_router)
-app.include_router(build_environment_router(require_user))
+app.include_router(build_environment_router(require_user, db))
+app.include_router(stations.build_router(require_user, db))
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=False,
@@ -317,11 +324,13 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 @app.on_event("startup")
 async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    app.state.poll_task = asyncio.create_task(stations.poll_loop(db))
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     app.state.index_task.cancel()
+    app.state.poll_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()

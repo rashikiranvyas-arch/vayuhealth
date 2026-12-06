@@ -24,7 +24,7 @@ export default function AirQuality() {
   const daily = getDaily(range === "7d" ? 7 : 30);
   const data = range === "24h" ? history24 : daily.data;
   const s = SERIES[metric];
-  const ranking = CITIES.map((c) => ({ c, aqi: cityNow(c).aqi })).sort((a, b) => b.aqi - a.aqi);
+  const ranking = CITIES.map((c) => ({ c, aqi: cityNow(c).aqi })).sort((a, b) => (b.aqi ?? -1) - (a.aqi ?? -1));
 
   return (
     <div>
@@ -83,8 +83,7 @@ export default function AirQuality() {
               <button key={c.id} onClick={() => setCityId(c.id)} data-testid={`rank-row-${c.id}`} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-emerald-50 ${c.id === city.id ? "bg-emerald-50 ring-1 ring-emerald-300" : ""}`}>
                 <span className="w-5 font-mono text-xs text-slate-400">{i + 1}</span>
                 <span className="flex-1 font-medium text-emerald-950">{c.name}<span className="ml-2 text-xs text-slate-500">{c.region}</span></span>
-                <span className="font-display font-bold text-emerald-950">{aqi}</span>
-                <AqiBadge aqi={aqi} className="hidden sm:inline-flex" />
+                {aqi == null ? <span className="text-xs text-slate-500">Data unavailable</span> : <><span className="font-display font-bold text-emerald-950">{aqi}</span><AqiBadge aqi={aqi} className="hidden sm:inline-flex" /></>}
               </button>
             ))}
           </div>

@@ -27,13 +27,16 @@ const timeLabel = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "numeri
 const describe = (status, live) => {
   if (status === "loading") return { mode: "loading", badge: "Loading live data", notice: "Loading live environmental data. Demonstration values are shown until it arrives.", line: "Loading live environmental data…" };
   const d = live?.data;
-  const station = d?.waqi?.status === "ok" ? d.waqi : null;
-  const updated = timeLabel(d?.fetched_at);
-  if (station) {
-    return { mode: "live", badge: "Live · WAQI station", notice: `Live station reading from ${station.station || "nearest WAQI station"} (WAQI, ~${station.distance_km} km away${station.observed_at ? `, observed ${new Date(station.observed_at).toLocaleString()}` : ""}). Weather, history and forecast: Open-Meteo models.`, line: "Live data · WAQI station + Open-Meteo" };
+  const sum = d?.summary;
+  const st = d?.station;
+  const stNote = st?.latest
+    ? ` Nearest station: ${st.name} (${st.distance_km} km, ${st.provider || "provider unknown"} via WAQI, observed ${timeLabel(st.observed_at)}); its latest-hour PM2.5 is shown.${st.aqi == null ? ` Official station AQI unavailable (${st.hours_collected}/24 h collected).` : ""}`
+    : d?.status?.station === "no_station" ? " No station with fresh data within 25 km." : "";
+  if (sum?.source === "station") {
+    return { mode: "live", badge: "Live · station AQI", notice: `Observed CPCB-standard AQI computed from ${sum.station} (${sum.provider}, via WAQI), observed ${timeLabel(sum.timestamp)}.${stNote} Weather and forecast: Open-Meteo.`, line: "Observed station AQI · CPCB method" };
   }
   if (live?.hasAir && live?.hasWeather) {
-    return { mode: "live", badge: "Live · model data", notice: `Live data from Open-Meteo: air quality is a CAMS atmospheric model estimate for this location, not a ground-sensor reading. Weather and forecast: Open-Meteo. Updated ${updated}.${d.waqi?.status === "not_configured" ? " WAQI station feed is not connected yet." : d.waqi?.status === "no_station" ? " No WAQI station with live data within 40 km of this location." : ""} Not an official bulletin.`, line: "Live model data · Open-Meteo" };
+    return { mode: "live", badge: "Live · model data", notice: `AQI is MODELLED: CPCB method applied to Open-Meteo CAMS model 24h/8h averages (grid ≈ ${d.model?.resolution_deg}° / ~44 km), valid ${timeLabel(sum?.timestamp)}. Not an official or station reading.${stNote}`, line: "Modelled AQI (CPCB method) · Open-Meteo" };
   }
   if (live?.hasAir || live?.hasWeather) {
     return { mode: "partial", badge: "Partly live", notice: `Only ${live.hasAir ? "air quality" : "weather"} data could be loaded live; the rest is demonstration data.`, line: "Partly live · some values are demonstration data" };
@@ -139,16 +142,15 @@ export const AppProvider = ({ children }) => {
     const live = hours.length ? buildLive(city, hours) : null;
     const usable = live && (live.hasAir || live.hasWeather) ? live : null;
     let current = usable ? usable.current : getCurrent(city);
-    const station = ls.data?.waqi?.status === "ok" ? ls.data.waqi : null;
-    if (station) current = applyStation(current, station);
+    const station = ls.data?.station?.latest ? ls.data.station : null;
+    if (usable && station) current = applyStation(current, station);
+    if (usable && ls.data?.summary?.source === "station") current = { ...current, aqi: ls.data.summary.aqi };
     const dataStatus = describe(ls.status, usable ? { ...usable, data: ls.data } : null);
     const cityNow = (c) => {
       const o = overview?.[c.id];
-      if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: computeAqi(o.pm25, o.pm10), live: true };
-      return { ...getCurrent(c), live: false };
+      if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: o.aqi, live: true, source: o.source, kind: o.kind, provider: o.provider, timestamp: o.timestamp };
+      return { ...getCurrent(c), aqi: null, live: false };
     };
-    const histRows = historyState.cityId === city.id ? historyState.days : [];
-    const getDaily = (n) => (histRows.length >= Math.min(n, 5) ? { data: buildDaily(histRows, n), live: true } : { data: getDailySeries(city, n), live: false });
     return {
       getDaily, city, cityId: city.id, setCityId, profile, profileReady, saveProfile, user, current,
       history24: usable ? usable.history24 : getHistory24(city),

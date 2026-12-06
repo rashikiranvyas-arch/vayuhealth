@@ -7,6 +7,8 @@ import time
 from typing import Any, Optional
 
 import httpx
+import cpcb
+import stations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -14,26 +16,12 @@ logger = logging.getLogger(__name__)
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
-WAQI_BOUNDS_URL = "https://api.waqi.info/map/bounds/"
-WAQI_FEED_URL = "https://api.waqi.info/feed/@{uid}/"
-WAQI_MAX_KM = 40
+GRID_DEG = 0.4
+MAX_GRID_CELLS = 100
 CACHE_TTL = 600
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
 
 _cache: dict[str, tuple[float, Any]] = {}
-
-PM25_BP = [(0, 50, 0.0, 12.0), (51, 100, 12.1, 35.4), (101, 150, 35.5, 55.4), (151, 200, 55.5, 150.4),
-           (201, 300, 150.5, 250.4), (301, 400, 250.5, 350.4), (401, 500, 350.5, 500.4)]
-PM10_BP = [(0, 50, 0, 54), (51, 100, 55, 154), (101, 150, 155, 254), (151, 200, 255, 354),
-           (201, 300, 355, 424), (301, 400, 425, 504), (401, 500, 505, 604)]
-
-
-def index_to_conc(index: float, bps) -> float:
-    for i_lo, i_hi, c_lo, c_hi in bps:
-        if index <= i_hi:
-            return round(c_lo + (index - i_lo) / (i_hi - i_lo) * (c_hi - c_lo), 1)
-    return bps[-1][3]
-
 
 def cache_get(key: str):
     hit = _cache.get(key)
@@ -54,69 +42,17 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: Optional[dict] 
     return r.json()
 
 
-def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-    p = math.pi / 180
-    x = math.sin((lat2 - lat1) * p / 2) ** 2 + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2
-    return 2 * 6371 * math.asin(math.sqrt(x))
-
-
-def _num(v) -> Optional[float]:
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
-
-
-def parse_waqi_feed(data: dict) -> Optional[dict]:
-    if data.get("status") != "ok" or not isinstance(data.get("data"), dict):
-        return None
-    d = data["data"]
-    iaqi = {k: v.get("v") for k, v in (d.get("iaqi") or {}).items() if isinstance(v, dict)}
-    pm25 = index_to_conc(iaqi["pm25"], PM25_BP) if _num(iaqi.get("pm25")) is not None else None
-    pm10 = index_to_conc(iaqi["pm10"], PM10_BP) if _num(iaqi.get("pm10")) is not None else None
-    if pm25 is None and pm10 is None:
-        return None
-    return {
-        "status": "ok", "aqi_us": _num(d.get("aqi")), "station": (d.get("city") or {}).get("name"),
-        "observed_at": (d.get("time") or {}).get("iso"), "pm25": pm25, "pm10": pm10,
-    }
-
-
-async def fetch_waqi(client: httpx.AsyncClient, lat: float, lng: float) -> dict:
-    token = os.environ.get("WAQI_API_TOKEN", "").strip()
-    if not token:
-        return {"status": "not_configured"}
-    try:
-        bounds = await _get_json(client, WAQI_BOUNDS_URL, {"token": token, "latlng": f"{lat - 0.5},{lng - 0.5},{lat + 0.5},{lng + 0.5}"})
-        stations = bounds.get("data") if bounds.get("status") == "ok" and isinstance(bounds.get("data"), list) else []
-        near = sorted(
-            ((haversine_km(lat, lng, s["lat"], s["lon"]), s) for s in stations if _num(s.get("aqi")) is not None and "lat" in s and "lon" in s),
-            key=lambda x: x[0],
-        )[:3]
-        for dist, st in near:
-            if dist > WAQI_MAX_KM:
-                break
-            parsed = parse_waqi_feed(await _get_json(client, WAQI_FEED_URL.format(uid=st["uid"]), {"token": token}))
-            if parsed:
-                parsed["distance_km"] = round(dist, 1)
-                return parsed
-        return {"status": "no_station"}
-    except Exception as exc:
-        logger.warning("WAQI fetch failed: %r", exc)
-        return {"status": "error"}
-
-
 async def fetch_open_meteo(client: httpx.AsyncClient, lat: float, lng: float):
-    base = {"latitude": lat, "longitude": lng, "past_hours": 24, "forecast_hours": 73, "timeformat": "unixtime"}
+    base = {"latitude": lat, "longitude": lng, "past_hours": 48, "forecast_hours": 73, "timeformat": "unixtime"}
     weather_p = {**base, "hourly": "temperature_2m,relative_humidity_2m,precipitation_probability,wind_speed_10m,surface_pressure,visibility,uv_index"}
     air_p = {**base, "hourly": "pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone"}
     results = await asyncio.gather(_get_json(client, WEATHER_URL, weather_p), _get_json(client, AIR_URL, air_p), return_exceptions=True)
-    weather = None if isinstance(results[0], Exception) else results[0].get("hourly")
-    air = None if isinstance(results[1], Exception) else results[1].get("hourly")
     for r in results:
         if isinstance(r, Exception):
             logger.warning("Open-Meteo fetch failed: %r", r)
-    return weather, air
+    weather = None if isinstance(results[0], Exception) else results[0].get("hourly")
+    air_raw = None if isinstance(results[1], Exception) else results[1]
+    return weather, (air_raw.get("hourly") if air_raw else None), air_raw
 
 
 def _val(arr, i, default=None):
@@ -147,6 +83,9 @@ def merge_hours(weather: Optional[dict], air: Optional[dict]) -> list[dict]:
                      pressure=_val(weather["surface_pressure"], i), uv=_val(weather["uv_index"], i),
                      visibility=round(vis / 1000, 1) if vis is not None else None)
         hours.append(h)
+    if air:
+        for h, res in zip(hours, cpcb.rolling_series(hours)):
+            h.update(aqi=res["aqi"], aqi_category=res["category"], aqi_dominant=res["dominant"])
     return hours
 
 
@@ -175,6 +114,28 @@ def daily_averages(hourly: dict, utc_offset: int, days: int) -> list[dict]:
     return out
 
 
+def current_index(hours: list[dict], now_ms: Optional[int] = None) -> int:
+    now_ms = now_ms or int(time.time() * 1000)
+    idx = 0
+    for i, h in enumerate(hours):
+        if h["ts"] <= now_ms:
+            idx = i
+    return idx
+
+
+def make_summary(hours: list[dict], station: Optional[dict], air_raw: Optional[dict]) -> dict:
+    """One validated AQI per location: official station AQI if available, else CPCB-method modelled AQI."""
+    cur = hours[current_index(hours)] if hours else None
+    if station and station.get("aqi") is not None:
+        return {"aqi": station["aqi"], "category": station["aqi_category"], "source": "station", "kind": "observed", "provider": station["provider"],
+                "station": station["name"], "timestamp": station["observed_at"], "standard": "CPCB NAQI (24h/8h averages)", "dominant": station["dominant"]}
+    if cur and cur.get("aqi") is not None:
+        return {"aqi": cur["aqi"], "category": cur["aqi_category"], "source": "model", "kind": "modelled", "provider": "Open-Meteo (CAMS atmospheric model)",
+                "station": None, "timestamp": datetime.fromtimestamp(cur["ts"] / 1000, timezone.utc).isoformat(), "standard": "CPCB NAQI method on modelled 24h/8h averages (not official)",
+                "dominant": cur.get("aqi_dominant"), "grid": {"lat": air_raw.get("latitude"), "lng": air_raw.get("longitude")} if air_raw else None}
+    return {"aqi": None, "category": None, "source": None, "kind": None, "provider": None, "reason": "Data unavailable"}
+
+
 class Point(BaseModel):
     id: str = Field(..., pattern=r"^[a-z0-9-]{1,40}$")
     lat: float = Field(..., ge=-90, le=90)
@@ -185,7 +146,7 @@ class OverviewIn(BaseModel):
     points: list[Point] = Field(..., min_length=1, max_length=40)
 
 
-def build_router(require_user) -> APIRouter:
+def build_router(require_user, db) -> APIRouter:
     router = APIRouter(prefix="/api/environment")
 
     @router.get("/location")
@@ -197,15 +158,19 @@ def build_router(require_user) -> APIRouter:
         if cached:
             return cached
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            waqi, (weather, air) = await asyncio.gather(fetch_waqi(client, lat, lng), fetch_open_meteo(client, lat, lng))
+            (weather, air, air_raw), station = await asyncio.gather(fetch_open_meteo(client, lat, lng), stations.best_station_near(db, lat, lng))
         hours = merge_hours(weather, air)
         result = {
             "fetched_at": int(time.time() * 1000),
             "hours": hours,
-            "waqi": waqi,
-            "status": {"waqi": waqi["status"], "weather": "ok" if weather else "error", "air_quality": "ok" if air else "error"},
+            "station": station,
+            "summary": make_summary(hours, station, air_raw),
+            "model": {"provider": "Open-Meteo (CAMS atmospheric model)", "kind": "modelled", "resolution_deg": GRID_DEG,
+                      "grid": {"lat": air_raw.get("latitude"), "lng": air_raw.get("longitude")} if air_raw else None} if air else None,
+            "status": {"station": "ok" if station else ("not_configured" if not os.environ.get("WAQI_API_TOKEN") else "no_station"),
+                       "weather": "ok" if weather else "error", "air_quality": "ok" if air else "error"},
         }
-        if weather or air or waqi["status"] == "ok":
+        if weather or air or station:
             cache_put(key, result)
         return result
 
@@ -231,26 +196,71 @@ def build_router(require_user) -> APIRouter:
 
     @router.post("/overview")
     async def overview(body: OverviewIn, _: dict = Depends(require_user)):
-        key = "ov:" + ";".join(f"{p.id}:{round(p.lat, 2)}:{round(p.lng, 2)}" for p in body.points)
+        key = "ov2:" + ";".join(f"{p.id}:{round(p.lat, 2)}:{round(p.lng, 2)}" for p in body.points)
         cached = cache_get(key)
         if cached:
             return cached
         params = {"latitude": ",".join(str(p.lat) for p in body.points), "longitude": ",".join(str(p.lng) for p in body.points),
-                  "current": "pm2_5,pm10", "timeformat": "unixtime"}
-        out: dict = {"fetched_at": int(time.time() * 1000), "provider": "open-meteo", "status": "error", "points": {}}
+                  "hourly": "pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone", "past_hours": 48, "forecast_hours": 2, "timeformat": "unixtime"}
+        out: dict = {"fetched_at": int(time.time() * 1000), "status": "error", "points": {}}
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT) as client:
                 data = await _get_json(client, AIR_URL, params)
             rows = data if isinstance(data, list) else [data]
             for p, row in zip(body.points, rows):
-                cur = row.get("current") or {}
-                if cur.get("pm2_5") is not None and cur.get("pm10") is not None:
-                    out["points"][p.id] = {"pm25": cur["pm2_5"], "pm10": cur["pm10"]}
+                hours = merge_hours(None, row.get("hourly"))
+                if not hours:
+                    continue
+                station = await stations.best_station_near(db, p.lat, p.lng, refresh=False)
+                summary = make_summary(hours, station, row)
+                cur = hours[current_index(hours)]
+                if summary["aqi"] is not None:
+                    out["points"][p.id] = {"aqi": summary["aqi"], "category": summary["category"], "source": summary["source"], "kind": summary["kind"],
+                                           "provider": summary["provider"], "timestamp": summary["timestamp"], "standard": summary["standard"],
+                                           "pm25": station["latest"]["pm25"] if station and station["latest"].get("pm25") is not None else cur["pm25"],
+                                           "pm10": station["latest"]["pm10"] if station and station["latest"].get("pm10") is not None else cur["pm10"]}
             out["status"] = "ok" if out["points"] else "error"
         except Exception as exc:
             logger.warning("Open-Meteo overview failed: %r", exc)
         if out["status"] == "ok":
             cache_put(key, out)
         return out
+
+    @router.get("/model-grid")
+    async def model_grid(south: float, west: float, north: float, east: float, _: dict = Depends(require_user)):
+        if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+            raise HTTPException(status_code=422, detail="Invalid viewport")
+        ks = range(math.floor(south / GRID_DEG), math.ceil(north / GRID_DEG) + 1)
+        ls = range(math.floor(west / GRID_DEG), math.ceil(east / GRID_DEG) + 1)
+        pts = [(round(k * GRID_DEG, 2), round(l * GRID_DEG, 2)) for k in ks for l in ls]
+        if len(pts) > MAX_GRID_CELLS:
+            raise HTTPException(status_code=422, detail="Zoom in to view the model grid")
+        key = "grid:" + ",".join(f"{a}:{b}" for a, b in pts)
+        cached = cache_get(key)
+        if cached:
+            return cached
+        params = {"latitude": ",".join(str(a) for a, _ in pts), "longitude": ",".join(str(b) for _, b in pts),
+                  "hourly": "pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone", "past_hours": 24, "forecast_hours": 2, "timeformat": "unixtime"}
+        result: dict = {"status": "error", "provider": "Open-Meteo (CAMS atmospheric model)", "kind": "modelled", "resolution_deg": GRID_DEG,
+                        "standard": "CPCB NAQI method on modelled 24h/8h averages (not official)", "cells": []}
+        try:
+            async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+                data = await _get_json(client, AIR_URL, params)
+            for (a, b), row in zip(pts, data if isinstance(data, list) else [data]):
+                hours = merge_hours(None, row.get("hourly"))
+                if not hours:
+                    continue
+                cur = hours[current_index(hours)]
+                if cur.get("aqi") is None:
+                    continue
+                result["cells"].append({"lat": a, "lng": b, "grid_lat": row.get("latitude"), "grid_lng": row.get("longitude"), "aqi": cur["aqi"],
+                                        "category": cur["aqi_category"], "dominant": cur["aqi_dominant"], "pm25": cur["pm25"], "pm10": cur["pm10"],
+                                        "valid_time": datetime.fromtimestamp(cur["ts"] / 1000, timezone.utc).isoformat()})
+            result["status"] = "ok" if result["cells"] else "error"
+        except Exception as exc:
+            logger.warning("model grid failed: %r", exc)
+        if result["status"] == "ok":
+            cache_put(key, result)
+        return result
 
     return router

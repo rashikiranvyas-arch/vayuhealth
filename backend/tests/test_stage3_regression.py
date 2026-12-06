@@ -58,9 +58,9 @@ def test_location_live(sess):
     assert r.status_code == 200
     d = r.json()
     # WAQI token is configured since stage 4; Mumbai stations may report no numeric aqi
-    assert d["waqi"]["status"] in ("ok", "no_station", "error")
-    if d["waqi"]["status"] == "ok":
-        assert d["waqi"]["distance_km"] <= 40
+    assert d["status"]["station"] in ("ok", "no_station", "not_configured")
+    if d["station"]:
+        assert d["station"]["distance_km"] <= 25
     assert d["status"]["weather"] == "ok" and d["status"]["air_quality"] == "ok"
     assert len(d["hours"]) >= 90
     assert isinstance(d["hours"][0]["pm25"], (int, float))

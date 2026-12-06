@@ -39,6 +39,7 @@ export default function Assistant() {
   const context = {
     data_mode: dataStatus.mode,
     data_source: dataStatus.line,
+    aqi_provenance: { standard: "CPCB NAQI", kind: dataStatus.line.startsWith("Observed") ? "observed station" : "modelled or partly demo (see data_source)", notice: dataStatus.notice },
     location: `${city.name}, ${city.region}`,
     aqi: current.aqi,
     category: getBand(current.aqi).label,

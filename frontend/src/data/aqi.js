@@ -168,7 +168,7 @@ export const buildLive = (city, hours, now = Date.now()) => {
     const dt = new Date(h.ts);
     p.hour = dt.getHours();
     p.day = dt.getDate();
-    p.aqi = computeAqi(p.pm25, p.pm10);
+    p.aqi = h.aqi ?? computeAqi(p.pm25, p.pm10);
     return p;
   });
   let idx = 0;
@@ -184,11 +184,11 @@ export const buildLive = (city, hours, now = Date.now()) => {
   };
 };
 
-export const applyStation = (current, station) => {
-  const pm25 = station.pm25 ?? current.pm25;
-  const pm10 = station.pm10 ?? current.pm10;
-  return { ...current, pm25, pm10, aqi: computeAqi(pm25, pm10) };
-};
+export const applyStation = (current, station) => ({
+  ...current,
+  pm25: station.latest?.pm25 != null ? Math.round(station.latest.pm25) : current.pm25,
+  pm10: station.latest?.pm10 != null ? Math.round(station.latest.pm10) : current.pm10,
+});
 
 export const buildDaily = (rows, count) =>
   rows.slice(-count).map((r) => {
