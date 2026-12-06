@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BellRing, Bot, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Menu, Settings, User, Wind } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { NotificationProvider } from "@/context/NotificationContext";
+import { NotificationBell } from "@/components/vayu/NotificationBell";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Logo, DemoBadge } from "@/components/vayu/brand";
 import { AppProvider, useVayu } from "@/context/AppContext";
@@ -111,6 +113,7 @@ const Shell = () => {
           </div>
           <div className="flex items-center gap-3">
             <DemoBadge />
+            <NotificationBell />
           </div>
         </header>
         <main data-testid="main-content" className={`min-h-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-y-auto"}`}>
@@ -126,7 +129,9 @@ const Shell = () => {
 export default function AppShell() {
   return (
     <AppProvider>
-      <Shell />
+      <NotificationProvider>
+        <Shell />
+      </NotificationProvider>
     </AppProvider>
   );
 }

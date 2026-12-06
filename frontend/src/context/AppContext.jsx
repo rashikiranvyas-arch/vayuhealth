@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { fetchLocationData, fetchOverview } from "@/lib/live";
+import { fetchHistory, fetchLocationData, fetchOverview } from "@/lib/live";
 import { CITIES, DEFAULT_CITY_ID, getCity } from "@/data/cities";
-import { applyStation, buildLive, computeAqi, getCurrent, getForecast72, getHistory24, getRisk } from "@/data/aqi";
+import { applyStation, buildDaily, buildLive, computeAqi, getDailySeries, getCurrent, getForecast72, getHistory24, getRisk } from "@/data/aqi";
 
 const DEFAULT_PROFILE = {
   display_name: "", email: "", phone: "", country: "India", state: "", city: "",
@@ -20,6 +20,8 @@ const compose = (p, pr) => ({
   settings: { temp_unit: pr.temp_unit, aqi_standard: pr.aqi_unit, default_city: p.preferred_location, language: pr.language },
 });
 
+const REFRESH_MS = 15 * 60 * 1000;
+
 const timeLabel = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
 const describe = (status, live) => {
@@ -28,10 +30,10 @@ const describe = (status, live) => {
   const station = d?.waqi?.status === "ok" ? d.waqi : null;
   const updated = timeLabel(d?.fetched_at);
   if (station) {
-    return { mode: "live", badge: "Live · WAQI station", notice: `Live station reading from ${station.station || "nearest WAQI station"} (WAQI${station.observed_at ? `, observed ${new Date(station.observed_at).toLocaleString()}` : ""}). Weather, history and forecast: Open-Meteo models.`, line: "Live data · WAQI station + Open-Meteo" };
+    return { mode: "live", badge: "Live · WAQI station", notice: `Live station reading from ${station.station || "nearest WAQI station"} (WAQI, ~${station.distance_km} km away${station.observed_at ? `, observed ${new Date(station.observed_at).toLocaleString()}` : ""}). Weather, history and forecast: Open-Meteo models.`, line: "Live data · WAQI station + Open-Meteo" };
   }
   if (live?.hasAir && live?.hasWeather) {
-    return { mode: "live", badge: "Live · model data", notice: `Live data from Open-Meteo: air quality is a CAMS atmospheric model estimate for this location, not a ground-sensor reading. Weather and forecast: Open-Meteo. Updated ${updated}.${d.waqi?.status === "not_configured" ? " WAQI station feed is not connected yet." : ""} Not an official bulletin.`, line: "Live model data · Open-Meteo" };
+    return { mode: "live", badge: "Live · model data", notice: `Live data from Open-Meteo: air quality is a CAMS atmospheric model estimate for this location, not a ground-sensor reading. Weather and forecast: Open-Meteo. Updated ${updated}.${d.waqi?.status === "not_configured" ? " WAQI station feed is not connected yet." : d.waqi?.status === "no_station" ? " No WAQI station with live data within 40 km of this location." : ""} Not an official bulletin.`, line: "Live model data · Open-Meteo" };
   }
   if (live?.hasAir || live?.hasWeather) {
     return { mode: "partial", badge: "Partly live", notice: `Only ${live.hasAir ? "air quality" : "weather"} data could be loaded live; the rest is demonstration data.`, line: "Partly live · some values are demonstration data" };
@@ -47,7 +49,8 @@ export const AppProvider = ({ children }) => {
   const [profile, setProfile] = useState(DEFAULT_PROFILE);
   const [profileReady, setProfileReady] = useState(false);
   const [cityId, setCityIdState] = useState(() => localStorage.getItem("vh_city") || null);
-  const [liveState, setLiveState] = useState({ status: "loading", data: null });
+  const [liveState, setLiveState] = useState({ status: "loading", data: null, cityId: null });
+  const [historyState, setHistoryState] = useState({ cityId: null, days: [] });
   const [overview, setOverview] = useState(null);
 
   useEffect(() => {
@@ -100,10 +103,27 @@ export const AppProvider = ({ children }) => {
 
   useEffect(() => {
     let alive = true;
-    setLiveState({ status: "loading", data: null });
+    setLiveState((prev) => (prev.cityId === city.id ? prev : { status: "loading", data: null, cityId: city.id }));
     fetchLocationData(city)
-      .then((data) => alive && setLiveState({ status: "ready", data }))
-      .catch(() => alive && setLiveState({ status: "error", data: null }));
+      .then((data) => alive && setLiveState({ status: "ready", data, cityId: city.id }))
+      .catch(() => alive && setLiveState({ status: "error", data: null, cityId: city.id }));
+    return () => { alive = false; };
+  }, [city]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      fetchLocationData(city, true)
+        .then((data) => setLiveState({ status: "ready", data, cityId: city.id }))
+        .catch(() => {});
+    }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [city]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchHistory(city)
+      .then((r) => alive && setHistoryState({ cityId: city.id, days: r.status === "ok" ? r.days : [] }))
+      .catch(() => alive && setHistoryState({ cityId: city.id, days: [] }));
     return () => { alive = false; };
   }, [city]);
 
@@ -114,26 +134,29 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(() => {
-    const hours = liveState.data?.hours || [];
+    const ls = liveState.cityId === city.id ? liveState : { status: "loading", data: null };
+    const hours = ls.data?.hours || [];
     const live = hours.length ? buildLive(city, hours) : null;
     const usable = live && (live.hasAir || live.hasWeather) ? live : null;
     let current = usable ? usable.current : getCurrent(city);
-    const station = liveState.data?.waqi?.status === "ok" ? liveState.data.waqi : null;
+    const station = ls.data?.waqi?.status === "ok" ? ls.data.waqi : null;
     if (station) current = applyStation(current, station);
-    const dataStatus = describe(liveState.status, usable ? { ...usable, data: liveState.data } : null);
+    const dataStatus = describe(ls.status, usable ? { ...usable, data: ls.data } : null);
     const cityNow = (c) => {
       const o = overview?.[c.id];
       if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: computeAqi(o.pm25, o.pm10), live: true };
       return { ...getCurrent(c), live: false };
     };
+    const histRows = historyState.cityId === city.id ? historyState.days : [];
+    const getDaily = (n) => (histRows.length >= Math.min(n, 5) ? { data: buildDaily(histRows, n), live: true } : { data: getDailySeries(city, n), live: false });
     return {
-      city, cityId: city.id, setCityId, profile, profileReady, saveProfile, user, current,
+      getDaily, city, cityId: city.id, setCityId, profile, profileReady, saveProfile, user, current,
       history24: usable ? usable.history24 : getHistory24(city),
       forecast: usable && usable.forecast.length >= 24 ? usable.forecast : getForecast72(city),
       risk: getRisk(current.aqi, profile),
       dataStatus, station, cityNow, overviewLive: !!overview,
     };
-  }, [city, liveState, overview, setCityId, profile, profileReady, saveProfile, user]);
+  }, [city, liveState, historyState, overview, setCityId, profile, profileReady, saveProfile, user]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

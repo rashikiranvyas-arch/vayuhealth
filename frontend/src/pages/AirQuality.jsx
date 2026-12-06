@@ -5,7 +5,7 @@ import { DemoNotice, AqiBadge } from "@/components/vayu/brand";
 import { PollutantCard } from "@/components/vayu/PollutantCard";
 import { TrendChart } from "@/components/vayu/TrendChart";
 import { useVayu } from "@/context/AppContext";
-import { AQI_BANDS, LIMITS, getBand, getDailySeries } from "@/data/aqi";
+import { AQI_BANDS, LIMITS, getBand } from "@/data/aqi";
 import { CITIES, getCity } from "@/data/cities";
 import { Link } from "react-router-dom";
 
@@ -18,10 +18,11 @@ const SERIES = {
 };
 
 export default function AirQuality() {
-  const { city, current, history24, setCityId, cityNow } = useVayu();
+  const { city, current, history24, setCityId, cityNow, getDaily } = useVayu();
   const [metric, setMetric] = useState("pm25");
   const [range, setRange] = useState("24h");
-  const data = range === "24h" ? history24 : getDailySeries(city, range === "7d" ? 7 : 30);
+  const daily = getDaily(range === "7d" ? 7 : 30);
+  const data = range === "24h" ? history24 : daily.data;
   const s = SERIES[metric];
   const ranking = CITIES.map((c) => ({ c, aqi: cityNow(c).aqi })).sort((a, b) => b.aqi - a.aqi);
 
@@ -54,7 +55,9 @@ export default function AirQuality() {
             </Tabs>
           </div>
         </div>
-        {range !== "24h" && <p data-testid="history-demo-note" className="mb-2 text-xs text-amber-800">7-day and 30-day history uses demonstration data; a historical data provider is not connected yet.</p>}
+        {range !== "24h" && (daily.live
+          ? <p data-testid="history-live-note" className="mb-2 text-xs text-slate-500">Daily averages from Open-Meteo CAMS model data (past full days).</p>
+          : <p data-testid="history-demo-note" className="mb-2 text-xs text-amber-800">Past-days history could not be loaded; showing demonstration data.</p>)}
         <TrendChart testId="air-trend-chart" height={300} data={data} unit={s.unit} series={[{ key: metric, name: s.name, color: s.color }]} />
       </div>
 

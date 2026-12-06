@@ -224,6 +224,23 @@ async def put_preferences(body: PreferencesUpdate, ctx: dict = Depends(require_u
     return await load_preferences(uid)
 
 
+class DeleteAccountIn(BaseModel):
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+@api_router.delete("/me")
+async def delete_account(body: DeleteAccountIn, response: Response, ctx: dict = Depends(require_user)):
+    uid = ctx["user_id"]
+    doc = await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 1})
+    if not doc or not await verify_password(body.password, doc["password_hash"]):
+        raise HTTPException(status_code=403, detail="Incorrect password")
+    for coll in ("chat_messages", "user_preferences", "user_profiles"):
+        await db[coll].delete_many({"user_id": uid})  # explicit user-confirmed account deletion, own data only
+    await db.users.delete_one({"id": uid})
+    clear_session_cookie(response)
+    return {"ok": True}
+
+
 @api_router.get("/assistant/history")
 async def chat_history(ctx: dict = Depends(require_user)):
     docs = await db.chat_messages.find({"user_id": ctx["user_id"]}, {"_id": 0, "user_id": 0}) \

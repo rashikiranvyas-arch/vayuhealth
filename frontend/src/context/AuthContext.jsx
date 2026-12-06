@@ -31,6 +31,12 @@ export const AuthProvider = ({ children }) => {
     try { await api.post("/auth/logout"); } finally { setUser(null); localStorage.removeItem("vh_city"); }
   }, []);
 
-  const value = useMemo(() => ({ user, setUser, loading, login, register, logout }), [user, loading, login, register, logout]);
+  const deleteAccount = useCallback(async (password) => {
+    await api.del("/me", { password });
+    localStorage.clear();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(() => ({ user, setUser, loading, login, register, logout, deleteAccount }), [user, loading, login, register, logout, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

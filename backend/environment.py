@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import math
+from datetime import datetime, timedelta, timezone
 import os
 import time
 from typing import Any, Optional
@@ -12,7 +14,9 @@ logger = logging.getLogger(__name__)
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
-WAQI_URL = "https://api.waqi.info/feed/geo:{lat};{lng}/"
+WAQI_BOUNDS_URL = "https://api.waqi.info/map/bounds/"
+WAQI_FEED_URL = "https://api.waqi.info/feed/@{uid}/"
+WAQI_MAX_KM = 40
 CACHE_TTL = 600
 TIMEOUT = httpx.Timeout(12.0, connect=6.0)
 
@@ -50,26 +54,53 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: Optional[dict] 
     return r.json()
 
 
+def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    p = math.pi / 180
+    x = math.sin((lat2 - lat1) * p / 2) ** 2 + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(x))
+
+
+def _num(v) -> Optional[float]:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_waqi_feed(data: dict) -> Optional[dict]:
+    if data.get("status") != "ok" or not isinstance(data.get("data"), dict):
+        return None
+    d = data["data"]
+    iaqi = {k: v.get("v") for k, v in (d.get("iaqi") or {}).items() if isinstance(v, dict)}
+    pm25 = index_to_conc(iaqi["pm25"], PM25_BP) if _num(iaqi.get("pm25")) is not None else None
+    pm10 = index_to_conc(iaqi["pm10"], PM10_BP) if _num(iaqi.get("pm10")) is not None else None
+    if pm25 is None and pm10 is None:
+        return None
+    return {
+        "status": "ok", "aqi_us": _num(d.get("aqi")), "station": (d.get("city") or {}).get("name"),
+        "observed_at": (d.get("time") or {}).get("iso"), "pm25": pm25, "pm10": pm10,
+    }
+
+
 async def fetch_waqi(client: httpx.AsyncClient, lat: float, lng: float) -> dict:
     token = os.environ.get("WAQI_API_TOKEN", "").strip()
     if not token:
         return {"status": "not_configured"}
     try:
-        data = await _get_json(client, WAQI_URL.format(lat=lat, lng=lng), {"token": token})
-        if data.get("status") != "ok" or not isinstance(data.get("data"), dict):
-            return {"status": "error"}
-        d = data["data"]
-        iaqi = {k: v.get("v") for k, v in (d.get("iaqi") or {}).items() if isinstance(v, dict)}
-        out = {
-            "status": "ok",
-            "aqi_us": d.get("aqi") if isinstance(d.get("aqi"), (int, float)) else None,
-            "station": (d.get("city") or {}).get("name"),
-            "station_geo": (d.get("city") or {}).get("geo"),
-            "observed_at": (d.get("time") or {}).get("iso"),
-            "pm25": index_to_conc(iaqi["pm25"], PM25_BP) if iaqi.get("pm25") is not None else None,
-            "pm10": index_to_conc(iaqi["pm10"], PM10_BP) if iaqi.get("pm10") is not None else None,
-        }
-        return out if out["pm25"] is not None or out["pm10"] is not None else {"status": "error"}
+        bounds = await _get_json(client, WAQI_BOUNDS_URL, {"token": token, "latlng": f"{lat - 0.5},{lng - 0.5},{lat + 0.5},{lng + 0.5}"})
+        stations = bounds.get("data") if bounds.get("status") == "ok" and isinstance(bounds.get("data"), list) else []
+        near = sorted(
+            ((haversine_km(lat, lng, s["lat"], s["lon"]), s) for s in stations if _num(s.get("aqi")) is not None and "lat" in s and "lon" in s),
+            key=lambda x: x[0],
+        )[:3]
+        for dist, st in near:
+            if dist > WAQI_MAX_KM:
+                break
+            parsed = parse_waqi_feed(await _get_json(client, WAQI_FEED_URL.format(uid=st["uid"]), {"token": token}))
+            if parsed:
+                parsed["distance_km"] = round(dist, 1)
+                return parsed
+        return {"status": "no_station"}
     except Exception as exc:
         logger.warning("WAQI fetch failed: %s", exc)
         return {"status": "error"}
@@ -119,6 +150,31 @@ def merge_hours(weather: Optional[dict], air: Optional[dict]) -> list[dict]:
     return hours
 
 
+def daily_averages(hourly: dict, utc_offset: int, days: int) -> list[dict]:
+    today = (datetime.now(timezone.utc) + timedelta(seconds=utc_offset)).strftime("%Y-%m-%d")
+    buckets: dict[str, dict[str, list]] = {}
+    for i, t in enumerate(hourly.get("time", [])):
+        day = t[:10]
+        if day >= today:
+            continue
+        b = buckets.setdefault(day, {k: [] for k in ("pm25", "pm10", "no2", "so2", "o3", "co")})
+        for key, src in (("pm25", "pm2_5"), ("pm10", "pm10"), ("no2", "nitrogen_dioxide"), ("so2", "sulphur_dioxide"), ("o3", "ozone"), ("co", "carbon_monoxide")):
+            v = _val(hourly.get(src), i)
+            if v is not None:
+                b[key].append(v)
+    out = []
+    for day in sorted(buckets)[-days:]:
+        b = buckets[day]
+        if len(b["pm25"]) < 12 or len(b["pm10"]) < 12:
+            continue
+        avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None  # noqa: E731
+        noon = datetime.fromisoformat(day + "T12:00:00") - timedelta(seconds=utc_offset)
+        out.append({"date": day, "ts": int(noon.replace(tzinfo=timezone.utc).timestamp() * 1000),
+                    "pm25": avg(b["pm25"]), "pm10": avg(b["pm10"]), "no2": avg(b["no2"]), "so2": avg(b["so2"]), "o3": avg(b["o3"]),
+                    "co": round(avg(b["co"]) / 1000, 2) if b["co"] else None})
+    return out
+
+
 class Point(BaseModel):
     id: str = Field(..., pattern=r"^[a-z0-9-]{1,40}$")
     lat: float = Field(..., ge=-90, le=90)
@@ -152,6 +208,26 @@ def build_router(require_user) -> APIRouter:
         if weather or air or waqi["status"] == "ok":
             cache_put(key, result)
         return result
+
+    @router.get("/history")
+    async def history(lat: float, lng: float, days: int = 30, _: dict = Depends(require_user)):
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180) or days not in (7, 30):
+            raise HTTPException(status_code=422, detail="Invalid coordinates or days (use 7 or 30)")
+        key = f"hist:{round(lat, 2)}:{round(lng, 2)}"
+        data = cache_get(key)
+        if data is None:
+            params = {"latitude": lat, "longitude": lng, "past_days": 31, "forecast_days": 1, "timezone": "auto",
+                      "hourly": "pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone"}
+            try:
+                async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+                    raw = await _get_json(client, AIR_URL, params)
+                data = daily_averages(raw.get("hourly") or {}, int(raw.get("utc_offset_seconds") or 0), 30)
+                if data:
+                    cache_put(key, data)
+            except Exception as exc:
+                logger.warning("Open-Meteo history failed: %s", exc)
+                data = []
+        return {"provider": "open-meteo", "status": "ok" if data else "error", "days": data[-days:]}
 
     @router.post("/overview")
     async def overview(body: OverviewIn, _: dict = Depends(require_user)):

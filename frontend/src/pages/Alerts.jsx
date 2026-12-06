@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/vayu/CitySelect";
 import { DemoNotice } from "@/components/vayu/brand";
 import { useVayu } from "@/context/AppContext";
+import { buildAlerts } from "@/data/alerts";
 import { getBand } from "@/data/aqi";
 
 const CHANNELS = [
   { id: "email", label: "Email", icon: Mail },
-  { id: "push", label: "Push notification", icon: Bell },
+  { id: "push", label: "In-app notifications (live)", icon: Bell },
   { id: "sms", label: "SMS", icon: Smartphone },
   { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
 ];
@@ -20,15 +21,7 @@ export default function Alerts() {
   const [a, setA] = useState(profile.alerts);
   useEffect(() => setA(profile.alerts), [profile.alerts]);
 
-  const triggers = forecast.filter((p) => p.aqi >= a.aqi_threshold || p.pm25 >= a.pm25_threshold);
-  const feed = [];
-  if (current.aqi >= a.aqi_threshold || current.pm25 >= a.pm25_threshold) {
-    feed.push({ id: "now", level: "high", title: `Threshold exceeded now in ${city.name}`, body: `AQI ${current.aqi} (${getBand(current.aqi).label}), PM2.5 ${current.pm25} µg/m³.`, when: "Now" });
-  }
-  if (triggers.length) {
-    const first = triggers[0];
-    feed.push({ id: "fc", level: "warn", title: `${triggers.length} forecast hour${triggers.length > 1 ? "s" : ""} above your limits`, body: `First expected ${first.dayLabel} ${first.label} (AQI ${first.aqi}). Plan indoor activities around these hours.`, when: "Forecast" });
-  }
+  const feed = buildAlerts({ city, current, forecast, prefs: a });
   feed.push({ id: "tip", level: "info", title: "Daily digest", body: a.daily_digest ? "A morning summary of AQI, forecast peaks and precautions is scheduled (simulated)." : "Daily digest is switched off.", when: "Today" });
 
   const setCh = (id, v) => setA({ ...a, channels: { ...a.channels, [id]: v } });
@@ -57,7 +50,7 @@ export default function Alerts() {
 
           <div className="vh-card p-6" data-testid="channels-card">
             <h3 className="font-display text-lg font-bold text-emerald-950">Delivery channels</h3>
-            <p className="mb-4 mt-1 flex items-start gap-1.5 text-xs text-amber-800"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Simulated in this demo: your preferences are saved, but no real messages are sent yet.</p>
+            <p className="mb-4 mt-1 flex items-start gap-1.5 text-xs text-amber-800"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />In-app notifications are live: pop-ups and the bell icon alert you when you change location and every 15 minutes while the app is open. Email, SMS and WhatsApp are saved as preferences but not sent yet.</p>
             <div className="space-y-2">
               {CHANNELS.map(({ id, label, icon: Icon }) => (
                 <div key={id} className="flex items-center justify-between rounded-xl border border-[#e5eee9] px-4 py-3">

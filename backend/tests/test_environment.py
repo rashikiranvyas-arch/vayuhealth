@@ -53,14 +53,36 @@ def test_waqi_conversion_and_parsing(monkeypatch):
     monkeypatch.setenv("WAQI_API_TOKEN", "x")
 
     async def fake(client, url, params=None):
-        return {"status": "ok", "data": {"aqi": 150, "city": {"name": "Anand Vihar, Delhi", "geo": [28.6, 77.3]}, "time": {"iso": "2026-12-06T10:00:00+05:30"}, "iaqi": {"pm25": {"v": 150}, "pm10": {"v": 90}}}}
+        if "map/bounds" in url:
+            return {"status": "ok", "data": [
+                {"lat": 28.9, "lon": 77.9, "uid": 1, "aqi": "50", "station": {"name": "Far"}},
+                {"lat": 28.61, "lon": 77.21, "uid": 2, "aqi": "-", "station": {"name": "NoData"}},
+                {"lat": 28.62, "lon": 77.22, "uid": 3, "aqi": "150", "station": {"name": "Near"}}]}
+        assert "@3" in url
+        return {"status": "ok", "data": {"aqi": 150, "city": {"name": "Anand Vihar, Delhi"}, "time": {"iso": "2026-12-06T10:00:00+05:30"}, "iaqi": {"pm25": {"v": 150}, "pm10": {"v": 90}}}}
     monkeypatch.setattr(env, "_get_json", fake)
-    out = asyncio.run(env.fetch_waqi(None, 28.6, 77.3))
-    assert out["status"] == "ok" and out["station"].startswith("Anand Vihar") and out["pm25"] == 55.4 and out["pm10"] > 0
+    out = asyncio.run(env.fetch_waqi(None, 28.6139, 77.209))
+    assert out["status"] == "ok" and out["station"].startswith("Anand Vihar") and out["pm25"] == 55.4 and out["pm10"] > 0 and out["distance_km"] < 5
+
+    async def far_only(client, url, params=None):
+        return {"status": "ok", "data": [{"lat": 28.0, "lon": 77.0, "uid": 9, "aqi": "99", "station": {"name": "x"}}]}
+    monkeypatch.setattr(env, "_get_json", far_only)
+    assert asyncio.run(env.fetch_waqi(None, 28.6139, 77.209))["status"] == "no_station"
 
     async def bad(client, url, params=None):
-        return {"status": "error", "data": "Invalid key"}
+        raise RuntimeError("boom")
     monkeypatch.setattr(env, "_get_json", bad)
     assert asyncio.run(env.fetch_waqi(None, 1, 1))["status"] == "error"
     monkeypatch.delenv("WAQI_API_TOKEN")
     assert asyncio.run(env.fetch_waqi(None, 1, 1))["status"] == "not_configured"
+
+
+def test_waqi_live_location_endpoint_delhi_and_mumbai():
+    s = session()
+    d = s.get(f"{API}/environment/location?lat=28.6139&lng=77.209").json()
+    assert d["waqi"]["status"] in ("ok", "no_station"), d["waqi"]
+    if d["waqi"]["status"] == "ok":
+        assert d["waqi"]["distance_km"] <= 40 and "Delhi" in d["waqi"]["station"]
+    m = s.get(f"{API}/environment/location?lat=19.076&lng=72.8777").json()
+    if m["waqi"]["status"] == "ok":
+        assert "Delhi" not in m["waqi"]["station"]

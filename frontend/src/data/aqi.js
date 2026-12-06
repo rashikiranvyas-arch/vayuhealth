@@ -189,3 +189,13 @@ export const applyStation = (current, station) => {
   const pm10 = station.pm10 ?? current.pm10;
   return { ...current, pm25, pm10, aqi: computeAqi(pm25, pm10) };
 };
+
+export const buildDaily = (rows, count) =>
+  rows.slice(-count).map((r) => {
+    const pm25 = Math.round(r.pm25);
+    const pm10 = Math.round(r.pm10);
+    return {
+      ts: r.ts, label: count > 10 ? fmtDate(r.ts) : fmtDay(r.ts), pm25, pm10, aqi: computeAqi(pm25, pm10),
+      no2: Math.round(r.no2 ?? 0), so2: Math.round(r.so2 ?? 0), o3: Math.round(r.o3 ?? 0), co: roundTo(r.co ?? 0, 1),
+    };
+  });
