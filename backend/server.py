@@ -6,35 +6,40 @@ import uuid
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-try:  # launched as `backend.server` (the default)
-    from backend.clerk_auth import clerk_router, require_user
-except ModuleNotFoundError:  # launched from inside backend/ as `server`
-    from clerk_auth import clerk_router, require_user
-
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from auth_utils import (  # noqa: E402
+    COOKIE_NAME, LoginIn, NotificationPrefs, PreferencesUpdate, ProfileUpdate, RegisterIn,
+    check_lock, clear_fails, clear_session_cookie, decode_token, hash_password, record_fail,
+    set_session_cookie, verify_password,
+)
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 INDEXES: dict[str, list[IndexModel]] = {
-    "profiles": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
-    "chat_messages": [
-        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
+    "users": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("email", ASCENDING)], name="email", unique=True),
     ],
+    "user_profiles": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "user_preferences": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
 }
 
 
@@ -51,6 +56,7 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 LLM_MODEL = ("anthropic", "claude-sonnet-5-5")
+DUMMY_HASH = "$2b$12$N6YPzXL7CyXq3bFOJvk8CetjDSUfu1gdk6qpaBJ/T4b1bs3mP8EpO"
 
 BASE_PROMPT = (
     "You are VayuBot, the AI Health Assistant inside VayuHealth, an environmental health intelligence "
@@ -63,28 +69,64 @@ BASE_PROMPT = (
 )
 
 
-class AlertPrefs(BaseModel):
-    aqi_threshold: int = Field(150, ge=0, le=500)
-    pm25_threshold: int = Field(60, ge=0, le=500)
-    channels: dict = Field(default_factory=lambda: {"email": True, "push": True, "sms": False, "whatsapp": False})
-    daily_digest: bool = True
+def now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-class SettingsPrefs(BaseModel):
-    temp_unit: str = "C"
-    aqi_standard: str = "NAQI"
-    default_city: str = "delhi"
-    compact_mode: bool = False
+def iso(dt) -> Optional[str]:
+    return dt.isoformat() if isinstance(dt, datetime) else dt
 
 
-class ProfileIn(BaseModel):
-    display_name: str = Field("", max_length=80)
-    age_group: str = "adult"
-    conditions: List[str] = Field(default_factory=list)
-    activity_level: str = "moderate"
-    home_city: str = "delhi"
-    alerts: AlertPrefs = Field(default_factory=AlertPrefs)
-    settings: SettingsPrefs = Field(default_factory=SettingsPrefs)
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request: Request, exc: RequestValidationError):
+    msgs = []
+    for e in exc.errors():
+        field = ".".join(str(p) for p in e["loc"] if p != "body")
+        msg = e["msg"].removeprefix("Value error, ")
+        msgs.append(msg if e["type"] == "value_error" else f"{field}: {msg}" if field else msg)
+    return JSONResponse(status_code=422, content={"detail": msgs[0] if msgs else "Invalid input", "errors": msgs})
+
+
+async def require_user(request: Request) -> dict:
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    user_id = decode_token(token)
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="Account not found")
+    return {"user_id": user_id, "user": user}
+
+
+def public_user(u: dict) -> dict:
+    return {"id": u["id"], "full_name": u["full_name"], "email": u["email"], "role": u["role"], "created_at": iso(u["created_at"])}
+
+
+def default_profile(user_id: str) -> dict:
+    t = now()
+    return {"user_id": user_id, "profile_image": "", "phone": "", "country": "India", "state": "", "city": "",
+            "preferred_location": "delhi", "age_group": "adult", "conditions": [], "activity_level": "moderate",
+            "account_preferences": {}, "created_at": t, "updated_at": t}
+
+
+def default_preferences(user_id: str) -> dict:
+    t = now()
+    return {"user_id": user_id, "temp_unit": "C", "aqi_unit": "NAQI", "language": "en",
+            "notifications": NotificationPrefs().model_dump(), "created_at": t, "updated_at": t}
+
+
+async def load_profile(user: dict) -> dict:
+    doc = await db.user_profiles.find_one({"user_id": user["id"]}, {"_id": 0}) or default_profile(user["id"])
+    doc.pop("created_at", None)
+    doc["updated_at"] = iso(doc.get("updated_at"))
+    return {**doc, "full_name": user["full_name"], "email": user["email"]}
+
+
+async def load_preferences(user_id: str) -> dict:
+    doc = await db.user_preferences.find_one({"user_id": user_id}, {"_id": 0}) or default_preferences(user_id)
+    doc.pop("created_at", None)
+    doc["updated_at"] = iso(doc.get("updated_at"))
+    return doc
 
 
 class ChatIn(BaseModel):
@@ -97,30 +139,99 @@ async def root():
     return {"message": "VayuHealth API", "data_mode": "demonstration"}
 
 
-@api_router.get("/profile")
-async def get_profile(user: dict = Depends(require_user)):
-    doc = await db.profiles.find_one({"user_id": user["user_id"]}, {"_id": 0, "user_id": 0, "updated_at": 0})
-    return ProfileIn(**(doc or {})).model_dump()
+@api_router.post("/auth/register", status_code=201)
+async def register(body: RegisterIn, response: Response):
+    email = body.email.lower()
+    if await db.users.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    t = now()
+    user = {"id": str(uuid.uuid4()), "full_name": body.full_name, "email": email,
+            "password_hash": await hash_password(body.password), "role": "user", "created_at": t, "updated_at": t}
+    try:
+        await db.users.insert_one(dict(user))
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    await db.user_profiles.update_one({"user_id": user["id"]}, {"$setOnInsert": default_profile(user["id"])}, upsert=True)
+    await db.user_preferences.update_one({"user_id": user["id"]}, {"$setOnInsert": default_preferences(user["id"])}, upsert=True)
+    set_session_cookie(response, user["id"])
+    return {"user": public_user(user)}
 
 
-@api_router.put("/profile")
-async def put_profile(body: ProfileIn, user: dict = Depends(require_user)):
-    data = body.model_dump()
-    data["updated_at"] = datetime.now(timezone.utc).isoformat()
-    await db.profiles.update_one({"user_id": user["user_id"]}, {"$set": data}, upsert=True)
-    return body.model_dump()
+@api_router.post("/auth/login")
+async def login(body: LoginIn, response: Response):
+    email = body.email.lower()
+    check_lock(email)
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    ok = await verify_password(body.password, user["password_hash"] if user else DUMMY_HASH)
+    if not user or not ok:
+        record_fail(email)
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    clear_fails(email)
+    set_session_cookie(response, user["id"])
+    return {"user": public_user(user)}
+
+
+@api_router.post("/auth/logout")
+async def logout(response: Response):
+    clear_session_cookie(response)
+    return {"ok": True}
+
+
+@api_router.get("/auth/me")
+async def me(ctx: dict = Depends(require_user)):
+    return {"user": public_user(ctx["user"])}
+
+
+@api_router.get("/me/profile")
+async def get_profile(ctx: dict = Depends(require_user)):
+    return await load_profile(ctx["user"])
+
+
+@api_router.put("/me/profile")
+async def put_profile(body: ProfileUpdate, ctx: dict = Depends(require_user)):
+    uid = ctx["user_id"]
+    data = {k: v for k, v in body.model_dump().items() if v is not None}
+    t = now()
+    if "full_name" in data:
+        await db.users.update_one({"id": uid}, {"$set": {"full_name": data.pop("full_name"), "updated_at": t}})
+    if data:
+        await db.user_profiles.update_one(
+            {"user_id": uid},
+            {"$set": {**data, "updated_at": t}, "$setOnInsert": {k: v for k, v in default_profile(uid).items() if k not in data and k != "updated_at"}},
+            upsert=True,
+        )
+    user = await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+    return await load_profile(user)
+
+
+@api_router.get("/me/preferences")
+async def get_preferences(ctx: dict = Depends(require_user)):
+    return await load_preferences(ctx["user_id"])
+
+
+@api_router.put("/me/preferences")
+async def put_preferences(body: PreferencesUpdate, ctx: dict = Depends(require_user)):
+    uid = ctx["user_id"]
+    data = {k: v for k, v in body.model_dump().items() if v is not None}
+    if data:
+        await db.user_preferences.update_one(
+            {"user_id": uid},
+            {"$set": {**data, "updated_at": now()}, "$setOnInsert": {k: v for k, v in default_preferences(uid).items() if k not in data and k != "updated_at"}},
+            upsert=True,
+        )
+    return await load_preferences(uid)
 
 
 @api_router.get("/assistant/history")
-async def chat_history(user: dict = Depends(require_user)):
-    docs = await db.chat_messages.find({"user_id": user["user_id"]}, {"_id": 0, "user_id": 0}) \
+async def chat_history(ctx: dict = Depends(require_user)):
+    docs = await db.chat_messages.find({"user_id": ctx["user_id"]}, {"_id": 0, "user_id": 0}) \
         .sort("created_at", DESCENDING).limit(50).to_list(50)
     return list(reversed(docs))
 
 
 @api_router.delete("/assistant/history")
-async def clear_history(user: dict = Depends(require_user)):
-    await db.chat_messages.delete_many({"user_id": user["user_id"]})  # explicit user action, own messages only
+async def clear_history(ctx: dict = Depends(require_user)):
+    await db.chat_messages.delete_many({"user_id": ctx["user_id"]})  # explicit user action, own messages only
     return {"ok": True}
 
 
@@ -132,17 +243,13 @@ def build_system_prompt(ctx: Optional[dict], history: list) -> str:
 
 
 @api_router.post("/assistant/chat")
-async def chat(body: ChatIn, user: dict = Depends(require_user)):
-    uid = user["user_id"]
+async def chat(body: ChatIn, ctx: dict = Depends(require_user)):
+    uid = ctx["user_id"]
     recent = await db.chat_messages.find({"user_id": uid}, {"_id": 0, "role": 1, "content": 1}) \
         .sort("created_at", DESCENDING).limit(10).to_list(10)
     history = list(reversed(recent))
-
-    def now() -> str:
-        return datetime.now(timezone.utc).isoformat()
-
     await db.chat_messages.insert_one(
-        {"id": str(uuid.uuid4()), "user_id": uid, "role": "user", "content": body.message, "created_at": now()}
+        {"id": str(uuid.uuid4()), "user_id": uid, "role": "user", "content": body.message, "created_at": now().isoformat()}
     )
 
     async def event_stream():
@@ -165,7 +272,7 @@ async def chat(body: ChatIn, user: dict = Depends(require_user)):
                 yield f"data: {json.dumps({'error': 'The assistant is unavailable right now. Please try again.'})}\n\n"
         if full:
             await db.chat_messages.insert_one(
-                {"id": str(uuid.uuid4()), "user_id": uid, "role": "assistant", "content": full, "created_at": now()}
+                {"id": str(uuid.uuid4()), "user_id": uid, "role": "assistant", "content": full, "created_at": now().isoformat()}
             )
         yield "data: [DONE]\n\n"
 
@@ -176,11 +283,10 @@ async def chat(body: ChatIn, user: dict = Depends(require_user)):
 
 
 app.include_router(api_router)
-app.include_router(clerk_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],

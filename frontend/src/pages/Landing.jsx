@@ -1,5 +1,11 @@
 import { Link } from "react-router-dom";
-import { Show } from "@clerk/react";
+import { useAuth } from "@/context/AuthContext";
+
+const Show = ({ when, children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return (when === "signed-in") === !!user ? children : null;
+};
 import { ArrowRight, Bot, CalendarClock, HeartPulse, MapPin, ShieldCheck, Wind, BellRing, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";

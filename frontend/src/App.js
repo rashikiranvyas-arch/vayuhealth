@@ -1,8 +1,8 @@
 import "@/App.css";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { Show } from "@clerk/react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
-import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import AppShell from "@/components/vayu/AppShell";
 import Landing from "@/pages/Landing";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
@@ -16,21 +16,24 @@ import Alerts from "@/pages/Alerts";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 
-const Protected = () => (
-  <>
-    <Show when="signed-in"><AppShell /></Show>
-    <Show when="signed-out"><Navigate to="/sign-in" replace /></Show>
-  </>
-);
+const Protected = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) {
+    return <div className="grid h-screen place-items-center bg-[#f6faf7]" data-testid="auth-loading"><Loader2 className="h-8 w-8 animate-spin text-emerald-700" /></div>;
+  }
+  if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />;
+  return <AppShell />;
+};
 
 function App() {
   return (
     <BrowserRouter>
-      <ClerkAuthProvider>
+      <AuthProvider>
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/sign-in/*" element={<SignInPage />} />
-          <Route path="/sign-up/*" element={<SignUpPage />} />
+          <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/sign-up" element={<SignUpPage />} />
           <Route path="/dashboard" element={<Protected />}>
             <Route index element={<Overview />} />
             <Route path="air-quality" element={<AirQuality />} />
@@ -45,7 +48,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <Toaster richColors position="top-right" />
-      </ClerkAuthProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

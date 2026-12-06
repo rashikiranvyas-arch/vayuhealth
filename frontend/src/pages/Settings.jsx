@@ -16,7 +16,7 @@ export default function Settings() {
 
   const save = () => {
     setCityId(s.default_city);
-    saveProfile({ ...profile, settings: s }, "Settings saved");
+    saveProfile({ ...profile, home_city: s.default_city, settings: s }, "Settings saved");
   };
 
   return (

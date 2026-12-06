@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { UserButton } from "@clerk/react";
-import { BellRing, Bot, CalendarClock, HeartPulse, LayoutDashboard, MapPin, Menu, Settings, User, Wind } from "lucide-react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { BellRing, Bot, CalendarClock, HeartPulse, LayoutDashboard, LogOut, MapPin, Menu, Settings, User, Wind } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Logo, DemoBadge } from "@/components/vayu/brand";
 import { AppProvider, useVayu } from "@/context/AppContext";
@@ -41,7 +42,15 @@ const NavList = ({ onNavigate }) => (
 
 const SidebarBody = ({ onNavigate }) => {
   const { current, city } = useVayu();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const b = getBand(current.aqi);
+  const handleLogout = async () => {
+    await logout().catch(() => {});
+    onNavigate?.();
+    toast.success("You have been logged out");
+    navigate("/sign-in", { replace: true });
+  };
   return (
     <div className="flex h-full flex-col justify-between gap-6 p-5">
       <div className="space-y-8">
@@ -57,9 +66,17 @@ const SidebarBody = ({ onNavigate }) => {
           </div>
           <p className="mt-1 text-[11px] text-slate-500">Demonstration data</p>
         </div>
-        <div className="flex items-center gap-3 rounded-xl border border-[#e5eee9] p-2.5">
-          <UserButton />
-          <p className="text-xs text-slate-500">Account</p>
+        <div className="rounded-xl border border-[#e5eee9] p-2.5" data-testid="account-box">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-800 text-sm font-bold text-white">{(user?.full_name || "?").charAt(0).toUpperCase()}</span>
+            <div className="min-w-0">
+              <p data-testid="account-name" className="truncate text-sm font-semibold text-emerald-950">{user?.full_name}</p>
+              <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
+            </div>
+          </div>
+          <button onClick={handleLogout} data-testid="logout-button" className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#e5eee9] py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700">
+            <LogOut className="h-4 w-4" /> Log out
+          </button>
         </div>
       </div>
     </div>
