@@ -93,7 +93,8 @@ export const LocationPicker = ({ value, onChange, testId = "location-picker" }) 
   const [msg, setMsg] = useState("");
   const [manual, setManual] = useState({ lat: "", lng: "" });
   const applyManual = () => {
-    const lat = parseFloat(manual.lat); const lng = parseFloat(manual.lng);
+    const num = (v) => (/^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN);
+    const lat = num(manual.lat); const lng = num(manual.lng);
     if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) || Number.isNaN(lat) || Number.isNaN(lng)) { setMsg("Enter a valid latitude (−90 to 90) and longitude (−180 to 180)."); return; }
     setMsg(""); onChange({ lat, lng, label: "Entered coordinates" });
   };

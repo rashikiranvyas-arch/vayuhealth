@@ -36,3 +36,11 @@ Responsive India-first environmental health web app (white / forest-green / mint
 - Sources: MoHFW/NCDC advisory (1 Nov 2025), CDC/NIOSH, US EPA, WHO (24 Oct 2024). Adapts to CPCB band, dominant pollutant, measured/modelled/stale/unavailable; optional private profile personalisation (per-user toggle).
 - Air Protection page and Alerts page removed (notification bell kept). Tests: 12 Jest unit tests + testing agent iteration_11 (100%).
 - Health Insights advice cards made interactive: icon + colour accent per action, "What to do" always visible, "Why & evidence" expands per card, "Expand all / Collapse all" control. No content removed.
+
+## B2B modules (Dec 2026)
+- Nearby Care (/dashboard/care): verified listings (admin-approved + active plan) + OpenStreetMap public listings (not verified); priority verified > distance band > clinic plan > respiratory relevance; directions (Google Maps link), call; guidance never implies hospitalisation. High-AQI (>=301) alert in bell + Overview callout.
+- For Business (/dashboard/business): onboarding (healthcare / corporate), healthcare dashboard (locality distribution: stations observed + CAMS model cells, high-pollution list, daily/hourly/diurnal trends, relative demand indicator — not patient counts, visibility stats, k-anon area searches), corporate dashboard (≤5 workplaces/2000 workers, AQI, risk forecast 24h + days, shift exposure, recommendations w/ sources, CSV reports, bell alerts).
+- Billing: plans doctor ₹299→₹499, clinic ₹1,999→₹2,999, corporate ₹4,999→₹9,999 (launch price first 3 monthly periods), annual = 10× standard; prepaid stacking periods; Razorpay + Cashfree code ready but KEYS NOT CONFIGURED (RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET, CASHFREE_CLIENT_ID/SECRET, CASHFREE_ENV); admin can grant/cancel periods.
+- Admin (/dashboard/admin): ADMIN_EMAILS env (owner + qa.admin test entry; remove qa entry before go-live).
+- Files: backend/analytics.py, billing.py, business.py, care.py; frontend pages Business/NearbyCare/Admin, components/business/*.
+- Env notes: WAQI_API_TOKEN and DATA_GOV_IN_API_KEY missing in this environment -> station data not_configured.

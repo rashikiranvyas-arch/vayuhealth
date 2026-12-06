@@ -3,7 +3,9 @@
 Privacy: only aggregate counters are stored (per facility per day, per ~11 km grid cell per day); no user ids."""
 
 import asyncio
+import hashlib
 import logging
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -12,6 +14,7 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 import billing
 from stations import haversine_km
@@ -31,7 +34,6 @@ GUIDANCE = ("High AQI on its own does not mean you need hospital care. Most peop
             "or if you have asthma, COPD or heart disease and your symptoms worsen. In an emergency call 112 (or 108 for an ambulance).")
 
 _mem: dict[str, tuple[float, list]] = {}
-_seen_searches: dict[str, set] = {}
 _fail: dict[str, float] = {}
 FAIL_TTL = 5 * 60
 
@@ -159,10 +161,15 @@ async def bump(db, coll: str, flt: dict, field: str) -> None:
     await db[coll].update_one(flt, {"$inc": {field: 1}}, upsert=True)  # upsert copies the equality fields
 
 
-def seen_today(day: str) -> set:
-    for k in [k for k in _seen_searches if k != day]:
-        _seen_searches.pop(k, None)
-    return _seen_searches.setdefault(day, set())
+async def first_today(db, *parts) -> bool:
+    """True the first time this (user, item, action) is seen today. Stores only a salted hash that expires after ~2 days."""
+    salt = os.environ.get("JWT_SECRET", "")
+    h = hashlib.sha256(("|".join(map(str, parts)) + "|" + today() + "|" + salt).encode()).hexdigest()
+    try:
+        await db.care_dedupe.insert_one({"_id": h, "at": datetime.now(timezone.utc)})
+        return True
+    except DuplicateKeyError:
+        return False
 
 
 class TrackIn(BaseModel):
@@ -182,14 +189,11 @@ def build_router(require_user, db) -> APIRouter:
         public = [p for p in public if not any(haversine_km(p["lat"], p["lng"], v["lat"], v["lng"]) < 0.1 for v in verified)]
         items = sorted(verified, key=priority) + sorted(public, key=priority)[:40]
         day = today()
-        seen = seen_today(day)
         for v in verified:  # one impression per user per facility per day; the user id is never stored
-            if ("imp", ctx["user_id"], v["id"]) not in seen:
-                seen.add(("imp", ctx["user_id"], v["id"]))
+            if await first_today(db, "imp", ctx["user_id"], v["id"]):
                 await bump(db, "facility_stats", {"facility_id": v["id"], "date": day}, "impressions")
         cell = f"{round(lat, 1)}:{round(lng, 1)}"
-        if (ctx["user_id"], cell) not in seen:  # count each user once per cell per day; the id is never stored
-            seen.add((ctx["user_id"], cell))
+        if await first_today(db, "search", ctx["user_id"], cell):  # each user once per cell per day
             await bump(db, "care_search_stats", {"cell": cell, "lat": round(lat, 1), "lng": round(lng, 1), "date": day}, "count")
         return {"items": items, "counts": {"verified": len(verified), "public": len(public)}, "osm_status": osm["status"], "public_scope": "hospitals and respiratory specialists" if radius_km > 10 else "hospitals, clinics and doctors",
                 "radius_km": radius_km, "guidance": GUIDANCE, "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -201,12 +205,8 @@ def build_router(require_user, db) -> APIRouter:
     async def track(body: TrackIn, ctx: dict = Depends(require_user)):
         if body.facility_id.startswith("osm-"):
             return {"ok": True}
-        seen = seen_today(today())
-        k = ("trk", ctx["user_id"], body.facility_id, body.action)
-        if k in seen:  # count each user once per facility, action and day
-            return {"ok": True}
-        if await db.facilities.find_one({"id": body.facility_id, "verification.status": "verified"}, {"_id": 1}):
-            seen.add(k)
+        if await db.facilities.find_one({"id": body.facility_id, "verification.status": "verified"}, {"_id": 1}) \
+                and await first_today(db, "trk", ctx["user_id"], body.facility_id, body.action):  # once per user/facility/action/day
             await bump(db, "facility_stats", {"facility_id": body.facility_id, "date": today()}, body.action)
         return {"ok": True}
 

@@ -1,0 +1,32 @@
+{
+  "summary": "Retest of the 10 iteration-12 fixes. All 10 pass. Backend: tests/test_iter13_fixes.py 12/12 passed. Regression tests/test_iter12_business.py 23/23 passed. Frontend (Playwright at 1920x1080) checked: onboarding org-type select with plan hint; facility-type options and hint for doctor and clinic orgs; a clinic org saved a hospital facility through the UI using manual coordinates; LocationPicker failure message (geocoding mocked as 502) and manual lat/lng with validation on both the facility form and the workplace form; Nearby Care counts text at 5, 10 and 25 km; locality-distribution showing only the Modelled badge; risk-day cards with no overflow, the 'Peak hourly AQI' label and the note; delete-account text in Settings; admin card showing org type and plan.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/care/nearby, /api/care/track", "issue": "The per-user dedupe sets are in process memory (_seen_searches). They are lost when the backend restarts or reloads, so counts can be repeated after a restart, and they are not shared between workers if more than one uvicorn worker runs. The set also grows without limit during a day. Consider a Mongo collection with a TTL index keyed on hashed user/facility/day."},
+      {"endpoint": "/api/care/nearby radius 25", "issue": "OSM data quality: some 'hospital'-tagged entries are not hospitals (e.g. 'Jayprakash Infotech' at 0.6 km). This is not an app bug; a name filter could help."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LocationPicker manual coordinates", "issue": "parseFloat accepts trailing junk (e.g. '28.5abc' is read as 28.5). Use Number() or a regex for strict validation.", "selector": "[data-testid$='-lat']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter13_fixes.py", "/app/backend/tests/test_iter12_business.py", "/app/test_reports/pytest/pytest_iter13.xml"],
+  "action_items": [
+    "Optional: move the impression/track dedupe state from memory to Mongo (TTL) so it survives restarts and works with multiple workers",
+    "Optional: strict numeric validation for manual coordinates"
+  ],
+  "critical_code_review_comments": [
+    "care.py: the seen_today() in-memory set is not shared across processes and grows without limit during the day",
+    "business.py put_facility: the plan/type check is correct; org_type cannot be changed via PUT /org, so no mismatch can be introduced later"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (12/12 iter13 + 23/23 iter12 regression)", "frontend": "100% of fixes verified"},
+  "seed_data_creation": "Temporary TEST_ users, orgs and facilities were created and deleted via DELETE /api/me (all returned 200). Seeded doc/corp data was not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Routes are under /dashboard/* (business, care, admin, settings). Log in via page.request.post /api/auth/login (the cookie is shared with the browser context). Geocoding (/api/geo/search) now works in this environment; mock it with page.route to test the failure message. The 25 km OSM query was already cached (0.1 s), so the cold-start time was not measured. The admin facility filter testids are admin-fac-filter-{pending|verified|rejected|all}. The Stripe playbook is N/A: the app uses Razorpay/Cashfree, and those keys are absent (503 expected)."
+}

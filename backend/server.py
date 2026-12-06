@@ -63,6 +63,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "facility_stats": [IndexModel([("facility_id", ASCENDING), ("date", ASCENDING)], name="fac_date", unique=True)],
     "care_search_stats": [IndexModel([("cell", ASCENDING), ("date", ASCENDING)], name="cell_date", unique=True)],
     "osm_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "care_dedupe": [IndexModel([("at", ASCENDING)], name="ttl", expireAfterSeconds=2 * 86400)],
 }
 
 
