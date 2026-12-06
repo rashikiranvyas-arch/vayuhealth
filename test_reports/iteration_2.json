@@ -1,0 +1,47 @@
+{
+  "summary": "Full-stack test of Stage 2 (custom cookie auth) and Stage 3 (live Open-Meteo data + demo fallback). The first UI run found a CRITICAL crash: once live data loaded, the whole app crashed with 'Cannot read properties of undefined (reading waqi)', so Stage 3 could not be used. I fixed it with a one-line change in AppContext.jsx, then re-tested. Everything requested now works: register (inline validation, duplicate email, redirect, sidebar name), login (wrong password + success), logout (cookie cleared), all 9 protected routes redirect to /sign-in when logged out, logged-in users are sent from /sign-in and /sign-up to /dashboard, the landing page shows 'Open dashboard', and the session survives a refresh. Profile edit, validation and cascading selects persist; Settings (F, default city) and Alerts (threshold, channels, digest) persist after reload. Live badge and CAMS notice show on all data pages. Switching city (Mumbai/Bengaluru/London) changes the values. 7d/30d tabs show the history-demo-note. Map tooltips say 'Live model data'. Blocking /api/environment/* with abort, a 500, or an empty-hours response shows the 'Demo data' badge and notice with no crash. The AI assistant streams a reply and history survives a refresh. Mobile 375x800 has no horizontal overflow, and the drawer and logout work. Backend pytest: 39/39 pass (25 existing + 14 new).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/environment/location", "issue": "forecast_hours=72 counts the current hour, so only 71 future hours come back. The Forecast page shows 71 hour chips, not 72 (environment.py:79; frontend aqi.js:183 slice(idx+1, idx+73)). Fix: request forecast_hours=73."},
+      {"endpoint": "auth (JWT)", "issue": "JWT_SECRET is only 12 bytes (PyJWT InsecureKeyLengthWarning). Use a random secret of 32 bytes or more in backend/.env."},
+      {"endpoint": "POST /api/auth/login", "issue": "The lockout counter (_fails) is in memory and keyed only by email. Anyone can lock out any email for 15 minutes with 5 bad attempts, and the counter resets when the server restarts. Logout does not invalidate the JWT; it only deletes the cookie."},
+      {"endpoint": "account cleanup", "issue": "There is no delete-account endpoint, so the TEST_ users created during testing could not be removed through the API."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AppContext describe()", "issue": "FIXED BY TESTER. describe(liveState.status, usable) was given the buildLive() result, which has no .data. Line 34 'd.waqi?.status' threw a TypeError as soon as live data arrived, so the app crashed on every dashboard page. The fix passes { ...usable, data: liveState.data }. This also fixes the 'Updated HH:MM' text and the WAQI station badge, which could never show before.", "selector": "[data-testid=demo-data-badge]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "AI Assistant context", "issue": "Assistant.jsx:40 sends data_mode 'live (Open-Meteo model / WAQI station)' without saying which one, so the bot replies 'Open-Meteo model estimate or WAQI station'. Partial mode is labelled 'demonstration'. Send the exact source (model vs station) and the partial state.", "affected_selectors": ["[data-testid=chat-message-assistant]"]},
+      {"flow": "Map ranking vs current", "issue": "The overview endpoint uses Open-Meteo 'current' and the city page uses hourly data, so they disagree slightly: New Delhi shows 271 in the ranking but 273 in the sidebar. Nearby NCR points (Dwarka, Noida, Gurugram) show identical values because they share a CAMS grid cell.", "affected_selectors": ["[data-testid^=map-list-]", "[data-testid^=rank-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Overview AQI gauge", "issues": ["For low AQI (25-50) the arc is a short stroke with a rounded cap next to the marker dot, so it looks like a pill-shaped blob."]},
+      {"screen": "Overview forecast preview (demo mode)", "issues": ["'Peak expected around Wed 9am' refers to a day outside the Sun-Tue cards shown."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_auth.py", "/app/backend/tests/test_auth_edge_cases.py", "/app/backend/tests/test_environment.py", "/app/backend/tests/test_stage3_regression.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Review and keep the tester's fix in /app/frontend/src/context/AppContext.jsx (line ~123, the describe() argument). Without it the app crashes whenever live data loads.",
+    "Change forecast_hours to 73 in environment.py so the Forecast page shows 72 future hours.",
+    "Set a strong JWT_SECRET (32 bytes or more).",
+    "Pass the exact data source to the assistant context (Assistant.jsx:40).",
+    "Optional: fix the gauge rendering at low AQI; consider a per-IP plus per-email lockout."
+  ],
+  "critical_code_review_comments": [
+    "AppContext.jsx: describe() mixed the buildLive() shape with the raw API shape. This was the root cause of the crash (fixed). Add a unit test for describe() covering live, station, partial and demo.",
+    "live.js clearLiveCache is exported but never used. Not a security issue because the data is not user-specific.",
+    "auth_utils lockout state is per process, so it does not work across multiple workers or pods.",
+    "server.py CORS uses allow_origins '*' with allow_credentials False. This is fine because requests are same-origin, but it would break a cross-origin frontend."
+  ],
+  "updated_files": ["/app/frontend/src/context/AppContext.jsx", "/app/backend/tests/test_stage3_regression.py"],
+  "success_rate": {"backend": "100% (39/39)", "frontend": "100% after the critical fix (0% of Stage 3 usable before the fix)"},
+  "test_credentials": "test_ui_e2e1@example.com / Secret123 (TEST_ user, created via API). Other TEST_ users: test_ui_<hex>@example.com and test_s3_<hex>@example.com. These could not be deleted because there is no delete endpoint.",
+  "seed_data_creation": "Only TEST_ users registered during testing; no seed scripts were run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Routes: /dashboard/{air-quality,forecast,health-insights,map,ai-assistant,alerts,profile,settings}. Trend tabs: trend-range-{24h,7d,30d} on Overview, range-{24h,7d,30d} on Air Quality. Forecast: hour-chip-N (71) and forecast-day-N (3). Map markers are .leaflet-interactive; use mouse.move to show the tooltip, because clicking a marker changes the city. Wait for demo-data-badge data-mode != 'loading' before checking. Recharts animates for about 1.5s, so wait before taking screenshots of charts.",
+  "rca of the issue": "Crash 'Cannot read properties of undefined (reading waqi)'. AppContext.jsx useMemo called describe(liveState.status, usable), where usable = buildLive(city, hours) returns {hasAir, hasWeather, current, history24, forecast} and has no 'data' key. In describe(), d = live?.data is undefined. In the live branch (hasAir && hasWeather), the template evaluates d.waqi?.status, and that throws. Reproduce: log in and open /dashboard with Open-Meteo reachable. A runtime error overlay appears and the logout button becomes unreachable. Fix: describe(liveState.status, usable ? { ...usable, data: liveState.data } : null). Verified that the live badge and notice render with no page errors."
+}

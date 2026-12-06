@@ -37,7 +37,8 @@ export default function Assistant() {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const context = {
-    data_mode: dataStatus.mode === "live" ? "live (Open-Meteo model / WAQI station)" : "demonstration (live providers unavailable)",
+    data_mode: dataStatus.mode,
+    data_source: dataStatus.line,
     location: `${city.name}, ${city.region}`,
     aqi: current.aqi,
     category: getBand(current.aqi).label,

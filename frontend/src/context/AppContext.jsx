@@ -120,7 +120,7 @@ export const AppProvider = ({ children }) => {
     let current = usable ? usable.current : getCurrent(city);
     const station = liveState.data?.waqi?.status === "ok" ? liveState.data.waqi : null;
     if (station) current = applyStation(current, station);
-    const dataStatus = describe(liveState.status, usable);
+    const dataStatus = describe(liveState.status, usable ? { ...usable, data: liveState.data } : null);
     const cityNow = (c) => {
       const o = overview?.[c.id];
       if (o) return { ...getCurrent(c), pm25: Math.round(o.pm25), pm10: Math.round(o.pm10), aqi: computeAqi(o.pm25, o.pm10), live: true };

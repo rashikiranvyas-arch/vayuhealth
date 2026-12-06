@@ -1,23 +1,25 @@
 # VayuHealth – Environmental Health Intelligence Platform
 
 ## Original problem statement
-Build a modern, responsive web app "VayuHealth" (white / forest-green / mint-green SaaS dashboard): Landing, Login/Register, Dashboard (AQI, PM2.5, PM10, weather, risk, precautions, trends, 72h forecast preview), Air Quality, 72h Forecast, Health Insights, Interactive AQI Map, AI Health Assistant, Alerts, Profile, Settings. India-first multi-city, ready for international expansion, realistic but clearly labelled DEMONSTRATION data, working navigation, mobile friendly, no complex ML or external data APIs.
-
-## User choices
-- Auth: Email+password AND Google (Emergent-managed Clerk)
-- AI assistant: real AI answers (Claude via Emergent LLM key)
+Responsive India-first environmental health web app (white / forest-green / mint theme): Landing, Login/Register, Dashboard (AQI, PM2.5, PM10, weather, risk, precautions, trends, 72h forecast preview), Air Quality, 72h Forecast, Health Insights, AQI Map, AI Assistant, Alerts, Profile, Settings. Stage 2: real auth + database. Stage 3: real environmental data (WAQI + Open-Meteo weather/forecast + Open-Meteo air-quality forecast; fall back to clearly labelled demo data on failure).
 
 ## Architecture
-- Frontend: React + Tailwind + shadcn, recharts, react-leaflet. Demo data generated client-side (`src/data/aqi.js`, `cities.js`, `precautions.js`), deterministic per city/hour.
-- Backend: FastAPI + MongoDB. `clerk_auth.py` (Clerk), `server.py`: `/api/profile` (GET/PUT), `/api/assistant/chat` (SSE streaming, claude-sonnet-5-5), `/api/assistant/history` (GET/DELETE).
-- Routes: `/`, `/sign-in`, `/sign-up`, `/dashboard/{,air-quality,forecast,health-insights,map,ai-assistant,alerts,profile,settings}`.
+- Frontend: React, Tailwind, shadcn, recharts, react-leaflet. `AuthContext` (cookie session), `AppContext` (profile/preferences, live data merge over deterministic demo data, `dataStatus`).
+- Backend (FastAPI + MongoDB): `server.py` (auth, profile, preferences, assistant), `auth_utils.py` (bcrypt, JWT cookie, validation, login lockout), `environment.py` (Open-Meteo + WAQI, 10-min cache).
+- Collections: `users` (unique id/email, bcrypt hash, role), `user_profiles`, `user_preferences`, `chat_messages`.
+- Auth: email+password, bcrypt, JWT in httpOnly Secure SameSite=Lax cookie `vayu_session` (7 days). Clerk removed.
+- Endpoints: `/api/auth/{register,login,logout,me}`, `/api/me/{profile,preferences}`, `/api/assistant/{chat,history}`, `/api/environment/{location,overview}`.
 
-## Implemented (Dec 2026)
-- All pages above, 19 locations (16 India incl. Delhi NCR localities, Singapore, London), NAQI AQI calc, personalised risk/precautions, demo labelling everywhere.
-- Profile/alert/settings persisted per user; AI chat with persisted history.
-- Testing: backend 12/12, frontend flows pass (iteration_1). Fixed: infinite profile fetch loop; map tiles switched to OpenStreetMap.
+## Data sources
+- Open-Meteo weather + air-quality (CAMS model estimate, past 24h + next 72h). Labelled "model data", never as station/official.
+- WAQI station feed: implemented, activates when `WAQI_API_TOKEN` is set in backend env (status `not_configured` now; unit-tested with mocked responses only).
+- 7d/30d history charts and the landing sample card remain demonstration data (labelled).
+
+## Done
+- Stage 1 (Dec 2026): all pages. Stage 2: custom auth + DB. Stage 3: live data integration.
+- Tests: backend pytest 39/39; frontend flows verified by testing agent (iteration_2).
 
 ## Backlog
-- P1: Connect real AQI/weather data source (CPCB / OpenAQ / Open-Meteo) replacing demo generator
-- P1: Real alert delivery (email/SMS/WhatsApp) — currently simulated
-- P2: US EPA AQI standard, more countries, PWA/push, CSV export, health diary
+- P0: add WAQI token to enable station readings
+- P1: real historical 7d/30d data; real alert delivery (email/SMS/WhatsApp); account deletion; per-IP login throttling
+- P2: US EPA AQI display, PWA/push, more countries

@@ -76,7 +76,7 @@ async def fetch_waqi(client: httpx.AsyncClient, lat: float, lng: float) -> dict:
 
 
 async def fetch_open_meteo(client: httpx.AsyncClient, lat: float, lng: float):
-    base = {"latitude": lat, "longitude": lng, "past_hours": 24, "forecast_hours": 72, "timeformat": "unixtime"}
+    base = {"latitude": lat, "longitude": lng, "past_hours": 24, "forecast_hours": 73, "timeformat": "unixtime"}
     weather_p = {**base, "hourly": "temperature_2m,relative_humidity_2m,precipitation_probability,wind_speed_10m,surface_pressure,visibility,uv_index"}
     air_p = {**base, "hourly": "pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone"}
     results = await asyncio.gather(_get_json(client, WEATHER_URL, weather_p), _get_json(client, AIR_URL, air_p), return_exceptions=True)
