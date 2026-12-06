@@ -19,6 +19,7 @@ export const NotificationProvider = ({ children }) => {
   const [items, setItems] = useState(() => load(storeKey));
   const seen = useRef(new Set(load(seenKey)));
   const lastCity = useRef(null);
+  const lastPlace = useRef(null);
   const prefs = profile.alerts;
 
   useEffect(() => { localStorage.setItem(storeKey, JSON.stringify(items)); }, [items, storeKey]);
@@ -32,6 +33,17 @@ export const NotificationProvider = ({ children }) => {
     alerts.forEach((a) => seen.current.add(a.key));
     localStorage.setItem(seenKey, JSON.stringify([...seen.current].slice(-100)));
     const pushOn = prefs.channels.push;
+
+    const prev = lastPlace.current;
+    const liveNow = dataStatus.mode === "live";
+    lastPlace.current = liveNow && city.isGps && !city.previous ? { name: city.shortName, aqi: current.aqi } : null;
+    const worse = cityChanged && prev && lastPlace.current && prev.name !== city.shortName && getBand(current.aqi).max > getBand(prev.aqi).max;
+    if (worse) {
+      const title = `Air is worse in ${city.shortName} than in ${prev.name}`;
+      const body = `AQI ${current.aqi} (${getBand(current.aqi).label}) vs ${prev.aqi} (${getBand(prev.aqi).label}) at your previous location. Consider limiting outdoor exposure.`;
+      setItems((p) => [{ id: `${Date.now()}-move`, ts: Date.now(), level: "warn", title, body, city: city.name, source: dataStatus.mode, read: false }, ...p].slice(0, MAX_ITEMS));
+      if (pushOn) toast.warning(title, { description: body, duration: 9000 });
+    }
 
     if (!fresh.length) {
       if (cityChanged && pushOn) toast.success(`Air in ${city.name} is within your limits`, { description: `AQI ${current.aqi}. No alerts for the next 72 hours.` });
